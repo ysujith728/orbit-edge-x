@@ -1,0 +1,71 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+env/
+build/
+dist/
+.eggs/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Local databases and runtime state
+*.sqlite
+*.sqlite3
+*.db
+*.log
+runtime/
+artifacts/
+checkpoints/
+
+# Data and model artifacts: do not commit large or restricted files
+datasets/**
+!datasets/README.md
+models/**
+!models/README.md
+*.pt
+*.pth
+*.onnx
+*.engine
+*.weights
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.zip
+*.tar
+*.gz
+
+# Node / frontend
+node_modules/
+dist/
+.next/
+.vite/
+coverage/
+.npm/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.swp
+*.bak

@@ -1,0 +1,32 @@
+name: Research experiment
+description: Propose a reproducible system experiment
+title: "[RESEARCH] "
+labels: ["type: research"]
+body:
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      placeholder: State a testable claim.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Experimental setup
+      description: Nodes, workload, dataset, network conditions and hardware configuration.
+    validations:
+      required: true
+  - type: textarea
+    id: baselines
+    attributes:
+      label: Baselines
+      description: What alternative approach will this be compared against?
+    validations:
+      required: true
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Metrics and expected evidence
+    validations:
+      required: true

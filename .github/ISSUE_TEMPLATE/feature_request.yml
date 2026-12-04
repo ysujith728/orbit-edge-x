@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose an improvement or new capability
+title: "[FEATURE] "
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: edge_value
+    attributes:
+      label: Edge-computing benefit
+      description: Explain how this improves local processing, offloading, bandwidth, latency, resilience, or resource use.
+    validations:
+      required: true
+  - type: textarea
+    id: evaluation
+    attributes:
+      label: How should it be evaluated?
