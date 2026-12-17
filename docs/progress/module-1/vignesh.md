@@ -1,6 +1,6 @@
 # Module 1.3 — Resource monitoring
 
-Vignesh · Foundation milestone · 17 December 2026
+Vignesh · Foundation milestone · 17 December 2026 · [Pull request #1](https://github.com/ysujith728/orbit-edge-x/pull/1)
 
 The worker can take a standalone host sample and serialize it as version 1 telemetry. The task assignment and status schemas are available for the Module 2 scheduler and worker. The telemetry collector runs locally without a broker or Head node.
 
