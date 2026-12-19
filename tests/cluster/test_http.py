@@ -1,6 +1,7 @@
 import json
 from threading import Thread
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import pytest
@@ -56,3 +57,26 @@ def test_http_enrollment_heartbeat_and_snapshot(endpoint):
     assert not call(endpoint, "/v1/nodes/laptop-a/drain", credential, session)["schedulable"]
     assert call(endpoint, "/v1/nodes/laptop-a/remove", credential, session)["status"] == "removed"
     assert call(endpoint, "/v1/snapshot", "join")["nodes"] == []
+
+
+def test_http_size_cursor_and_opaque_identity(endpoint):
+    registration = {
+        "node_id": "opaque?node%20",
+        "endpoint": "http://localhost:8766",
+        "capabilities": {"cpu_cores": 2, "memory_bytes": 4_000_000_000,
+                         "providers": ["cpu"], "models": []},
+        "cameras": [], "version": 1,
+    }
+    credential = "node-credential-http-test"
+    with pytest.raises(HTTPError) as error:
+        call(endpoint, "/v1/nodes/register", "join", {**registration, "padding": "x" * 33_000}, credential)
+    assert error.value.code == 413
+    assert call(endpoint, "/v1/snapshot", "join")["nodes"] == []
+    joined = call(endpoint, "/v1/nodes/register", "join", registration, credential)
+    node_path = quote(registration["node_id"], safe="")
+    result = call(endpoint, f"/v1/nodes/{node_path}/heartbeat", credential,
+                  {"session_id": joined["session_id"], "sequence": 0})
+    assert result["node_id"] == registration["node_id"]
+    with pytest.raises(HTTPError) as error:
+        call(endpoint, "/v1/membership/events?after=", "join")
+    assert error.value.code == 400

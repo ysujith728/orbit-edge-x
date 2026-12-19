@@ -1,6 +1,6 @@
 """Thread-safe membership state machine; clocks and inputs are injectable."""
 
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
@@ -68,6 +68,7 @@ class ClusterRegistry:
         missed_heartbeat_limit: int = 3,
         event_limit: int = 1024,
         node_limit: int = 1024,
+        retired_limit: int = 1024,
         clock: Callable[[], float] = time.monotonic,
         wall_clock_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000,
     ):
@@ -75,15 +76,17 @@ class ClusterRegistry:
             raise ValueError("join token is required")
         if not (0 < heartbeat_interval < float("inf")) or missed_heartbeat_limit < 2:
             raise ValueError("heartbeat interval must be positive; limit at least two")
-        if event_limit < 1 or node_limit < 1:
-            raise ValueError("event and node limits must be positive")
+        if event_limit < 1 or node_limit < 1 or retired_limit < 1:
+            raise ValueError("event, node and retired identity limits must be positive")
         self._join_digest = _digest(join_token)
         self.heartbeat_interval = heartbeat_interval
         self.offline_after = heartbeat_interval * missed_heartbeat_limit
         self._clock = clock
         self._wall_clock_ms = wall_clock_ms
         self._node_limit = node_limit
+        self._retired_limit = retired_limit
         self._nodes: dict[str, _Node] = {}
+        self._retired: OrderedDict[str, None] = OrderedDict()
         self._events: deque[dict] = deque(maxlen=event_limit)
         self._event_sequence = 0
         self._lock = RLock()
@@ -119,11 +122,13 @@ class ClusterRegistry:
             elif age >= self.heartbeat_interval and node.status is NodeStatus.ACTIVE:
                 self._transition(node, NodeStatus.SUSPECTED, "heartbeat_missed")
 
-    def _authenticate(self, node_id: str, token: str, session_id: UUID) -> _Node:
+    def _authenticate(
+        self, node_id: str, token: str, session_id: UUID, *, allow_removed: bool = False
+    ) -> _Node:
         node = self._nodes.get(node_id)
         if node is None or not hmac.compare_digest(node.credential_digest, _digest(token)):
             raise AuthenticationError("invalid node credential")
-        if node.session_id != session_id or node.status is NodeStatus.REMOVED:
+        if node.session_id != session_id or (node.status is NodeStatus.REMOVED and not allow_removed):
             raise ConflictError("session is stale; register again")
         return node
 
@@ -153,7 +158,8 @@ class ClusterRegistry:
                 raise ConflictError("node ID belongs to another credential")
             self._refresh(now)
             self._check_inventory(registration)
-            if old is None and len(self._nodes) >= self._node_limit:
+            new_slot = old is None or old.status is NodeStatus.REMOVED
+            if new_slot and len(self._nodes) - len(self._retired) >= self._node_limit:
                 raise CapacityError("registry node limit reached")
             draining = old is not None and old.drain_requested and old.status is not NodeStatus.REMOVED
             node = _Node(
@@ -166,6 +172,7 @@ class ClusterRegistry:
                 drain_requested=draining,
             )
             self._nodes[registration.node_id] = node
+            self._retired.pop(registration.node_id, None)
             self._emit(node, "registered" if old is None else "rejoined", old.status if old else None)
             return {
                 "session_id": str(node.session_id),
@@ -197,16 +204,23 @@ class ClusterRegistry:
             if not node.drain_requested:
                 node.drain_requested = True
                 previous = node.status
-                node.status = NodeStatus.DRAINING
+                if node.status is not NodeStatus.OFFLINE:
+                    node.status = NodeStatus.DRAINING
                 self._emit(node, "drain_requested", previous)
             return node.view()
 
     def remove(self, node_id: str, request: SessionRequest, *, node_token: str) -> dict:
         with self._lock:
-            node = self._authenticate(node_id, node_token, request.session_id)
+            node = self._authenticate(node_id, node_token, request.session_id, allow_removed=True)
+            if node.status is NodeStatus.REMOVED:
+                return node.view()
             if not node.drain_requested:
                 raise ConflictError("node must drain before removal")
             self._transition(node, NodeStatus.REMOVED, "removed")
+            self._retired[node_id] = None
+            if len(self._retired) > self._retired_limit:
+                oldest, _ = self._retired.popitem(last=False)
+                del self._nodes[oldest]
             return node.view()
 
     def snapshot(self) -> dict:

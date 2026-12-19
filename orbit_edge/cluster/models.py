@@ -36,6 +36,10 @@ class NodeRegistration(Contract):
     @field_validator("endpoint")
     @classmethod
     def valid_endpoint(cls, value: str) -> str:
+        if any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in value) or any(
+            char in value for char in "\\?#"
+        ):
+            raise ValueError("endpoint must be an HTTP(S) origin")
         parsed = urlsplit(value)
         if (
             parsed.scheme not in {"http", "https"}
@@ -49,7 +53,11 @@ class NodeRegistration(Contract):
             raise ValueError("endpoint must be an HTTP(S) origin")
         if parsed.port == 0:
             raise ValueError("endpoint port must be positive")
-        return value.rstrip("/")
+        hostname = parsed.hostname
+        host = f"[{hostname}]" if ":" in hostname else hostname
+        default_port = 80 if parsed.scheme == "http" else 443
+        port = f":{parsed.port}" if parsed.port not in (None, default_port) else ""
+        return f"{parsed.scheme}://{host}{port}"
 
     @field_validator("cameras")
     @classmethod

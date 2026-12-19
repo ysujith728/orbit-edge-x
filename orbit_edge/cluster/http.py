@@ -2,7 +2,7 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from pydantic import ValidationError
 
@@ -18,8 +18,14 @@ from .registry import (
 MAX_BODY = 32_768
 
 
+class PayloadTooLarge(ValueError):
+    pass
+
+
 def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
+        timeout = 5
+
         def reply(self, status: int, data: dict):
             encoded = json.dumps(data).encode("utf-8")
             self.send_response(status)
@@ -34,18 +40,30 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
             return token if separator and scheme.lower() == "bearer" else ""
 
         def read_json(self) -> dict:
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-            except ValueError:
-                length = 0
-            if not 0 < length <= MAX_BODY:
+            lengths = self.headers.get_all("Content-Length", [])
+            if (
+                self.headers.get("Transfer-Encoding")
+                or len(lengths) != 1
+                or not lengths[0].isascii()
+                or not lengths[0].isdecimal()
+            ):
                 raise ValueError("invalid body size")
-            self.connection.settimeout(5)
+            length = int(lengths[0])
+            if length > MAX_BODY:
+                raise PayloadTooLarge("membership request exceeds size limit")
+            if length <= 0:
+                raise ValueError("invalid body size")
             body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError("incomplete request body")
             return json.loads(body)
 
         def do_GET(self):
-            url = urlsplit(self.path)
+            try:
+                url = urlsplit(self.path)
+            except ValueError:
+                self.reply(400, {"error": "invalid request path"})
+                return
             if url.path == "/health":
                 self.reply(200, {"status": "ok", "component": "cluster-membership"})
                 return
@@ -57,7 +75,7 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
                 if url.path == "/v1/snapshot":
                     self.reply(200, registry.snapshot())
                 else:
-                    values = parse_qs(url.query).get("after", ["0"])
+                    values = parse_qs(url.query, keep_blank_values=True).get("after", ["0"])
                     if len(values) != 1 or not values[0].isdecimal():
                         raise ValueError("invalid event cursor")
                     self.reply(200, registry.events_since(int(values[0])))
@@ -69,7 +87,11 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
                 self.reply(400, {"error": "invalid event cursor"})
 
         def do_POST(self):
-            url = urlsplit(self.path)
+            try:
+                url = urlsplit(self.path)
+            except ValueError:
+                self.reply(400, {"error": "invalid request path"})
+                return
             parts = url.path.strip("/").split("/")
             register = url.path == "/v1/nodes/register"
             lifecycle = len(parts) == 4 and parts[:2] == ["v1", "nodes"] and parts[3] in {
@@ -89,7 +111,7 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
                     )
                     self.reply(200, result)
                     return
-                node_id, action = parts[2:]
+                node_id, action = unquote(parts[2], errors="strict"), parts[3]
                 if action == "heartbeat":
                     result = registry.heartbeat(
                         node_id, Heartbeat.model_validate(self.read_json()), node_token=self.bearer()
@@ -105,6 +127,8 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
                 self.reply(409, {"error": str(exc)})
             except CapacityError as exc:
                 self.reply(503, {"error": str(exc)})
+            except PayloadTooLarge as exc:
+                self.reply(413, {"error": str(exc)})
             except (ValidationError, ValueError, UnicodeError, TimeoutError):
                 self.reply(400, {"error": "invalid membership request"})
 

@@ -7,7 +7,7 @@ from pydantic import ValidationError
 from orbit_edge.cluster import ClusterRegistry, Heartbeat, NodeRegistration
 from orbit_edge.cluster.identity import load_or_create_identity
 from orbit_edge.cluster.models import SessionRequest
-from orbit_edge.cluster.registry import AuthenticationError, ConflictError, EventGapError
+from orbit_edge.cluster.registry import AuthenticationError, CapacityError, ConflictError, EventGapError
 
 
 JOIN = "cluster-test-join"
@@ -140,9 +140,50 @@ def test_drain_then_remove_and_later_explicit_rejoin(cluster):
     assert enroll(registry, 1)["node"]["status"] == "active"
 
 
+def test_removed_members_release_capacity_and_retained_credentials_remain_fenced():
+    registry = ClusterRegistry(JOIN, node_limit=1, retired_limit=1)
+    first = enroll(registry, 1)["session_id"]
+    with pytest.raises(CapacityError):
+        enroll(registry, 2)
+    request = SessionRequest(session_id=first)
+    registry.drain("worker-1", request, node_token=token(1))
+    registry.remove("worker-1", request, node_token=token(1))
+    removed_sequence = registry.snapshot()["sequence"]
+    assert registry.remove("worker-1", request, node_token=token(1))["status"] == "removed"
+    assert registry.snapshot()["sequence"] == removed_sequence
+    with pytest.raises(ConflictError):
+        registry.register(registration(1), join_token=JOIN, node_token=token(2))
+    second = enroll(registry, 2)["session_id"]
+    with pytest.raises(CapacityError):
+        enroll(registry, 1)
+    request = SessionRequest(session_id=second)
+    registry.drain("worker-2", request, node_token=token(2))
+    registry.remove("worker-2", request, node_token=token(2))
+    # Oldest retired entry is evicted; its expired session still cannot act.
+    with pytest.raises(AuthenticationError):
+        beat(registry, 1, first, 0)
+    assert enroll(registry, 3)["node"]["status"] == "active"
+    assert len(registry.snapshot()["nodes"]) == 1
+
+
+def test_normalized_origins_and_offline_drain(cluster):
+    registry, timer = cluster
+    first = enroll(registry, 1, endpoint="HTTP://LOCALHOST:80/")
+    assert first["node"]["endpoint"] == "http://localhost"
+    with pytest.raises(ConflictError):
+        enroll(registry, 2, endpoint="http://localhost/")
+    timer.advance(6)
+    result = registry.drain("worker-1", SessionRequest(session_id=first["session_id"]), node_token=token(1))
+    assert result["status"] == "offline"
+    assert result["drain_requested"]
+    assert not result["schedulable"]
+    assert enroll(registry, 2, endpoint="http://localhost/")["node"]["status"] == "active"
+
+
 @pytest.mark.parametrize("overrides", [
     {"version": 2}, {"version": True}, {"endpoint": "ftp://localhost"},
     {"endpoint": "http://user:pass@localhost"}, {"cameras": ["camera", "camera"]},
+    {"endpoint": " http://localhost"}, {"endpoint": "http://localhost?"},
     {"node_id": "bad/id"},
 ])
 def test_invalid_contract(overrides):
