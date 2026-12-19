@@ -1,0 +1,79 @@
+# Architecture
+
+## Architecture decision
+
+| Candidate | Strong point | Limitation for this workload |
+|---|---|---|
+| Central server | Simple management and combined camera context | Raw video traffic, single bottleneck and failure point |
+| Independent edge | Local privacy and low response delay | No collaboration or dynamic resource sharing |
+| Static hierarchy | Global inventory and deterministic placement | Slow response to pressure/partition, fixed controller |
+| Peer-only mesh | Local autonomy | Coordination and ordering complexity as nodes grow |
+| **Hybrid hierarchical edge** | Local inference plus logical Head, directed peer collaboration and replicated control | More protocol and recovery complexity |
+
+Use the hybrid design. Keep the worker data plane independent from the Head. Centralize scheduling decisions under a leased leader with persisted assignment epochs. Let selected workers communicate directly for eligible tasks and metadata. Consensus voters are separate logical roles from ordinary worker membership.
+
+## L0 — Context
+
+```mermaid
+flowchart LR
+    Cam[Camera sources] --> Edge[ORBIT-EDGE X LAN cluster]
+    Operator[Team operator] <-->|HTTPS/API and events| Edge
+    Edge --> Evidence[Local benchmark artifacts]
+    Edge -. optional .-> Broker[LF Edge NanoMQ]
+```
+
+## L1 — Components
+
+```mermaid
+flowchart TB
+    subgraph Control["Logical Head"]
+        Registry[Registry C01]
+        Scheduler[Forecast/scheduler C07]
+        Handover[Handover C05]
+        Association[Global identity C10]
+        API[Read API and events C09]
+        Registry --> Scheduler
+        Handover --> Scheduler
+        Association --> Handover
+    end
+    subgraph Worker["Worker agent"]
+        Capture[Capture + detector C02] --> Track[Tracking C06]
+        Track --> Box[Durable outbox C08]
+        Mon[Telemetry C03] --> Local[Adaptive policy C11]
+        Local --> Capture
+        Peer[Peer executor C04] --> Capture
+    end
+    Box --> Association
+    Mon --> Registry
+    Scheduler --> Local
+    Scheduler --> Peer
+    Quorum[(Three voters C12)] <-->|Lease/assignment state| Scheduler
+    API --> UI[Command Center C09]
+    Peer <-->|Selected frame/crop + result| Other[Other workers]
+```
+
+## L2 — Main processing flows
+
+```mermaid
+sequenceDiagram
+    participant C as Camera
+    participant W as Local worker
+    participant H as Head
+    participant P as Peer
+    C->>W: Frame
+    W->>W: Inference and local track
+    W->>H: Track event + telemetry
+    H->>H: Candidate hint + resource forecast
+    H->>W: Policy/assignment with epoch
+    W->>P: Eligible bounded task (if beneficial)
+    P-->>W: Correlated result
+    W->>H: Outcome and timing
+```
+
+- Frames remain on their source by default. A dashboard preview or peer offload is explicitly selected, rate-limited and counted in network measurements.
+- Head state comprises membership, mappings, task decisions and leader epochs. Worker state comprises local tracks, event outbox and ongoing tasks.
+- Use monotonic clocks for local durations, UTC epoch milliseconds for event correlation, report cross-host clock uncertainty.
+- On network loss, worker continues local policy and persists events; global mutation requires a valid authoritative lease.
+- A disconnected built-in webcam cannot be relocated to another laptop. Independent IP streams and compatible stateless tasks can be reassigned if accessible.
+
+See [contracts](contracts.md), [resource management](resource-management.md) and [deployment](deployment.md).
