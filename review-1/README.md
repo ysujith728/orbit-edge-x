@@ -1,6 +1,6 @@
 # Review 1 package | 6–7 January 2027 (tentative)
 
-Use this page as the report index and presentation checklist. The instructor image lists nine sections. Include each section in the report, presentation and evidence log. Current status is 19 December, before team implementation.
+Use this page as the report index and presentation checklist. The instructor image lists nine sections. Include each section in the report, presentation and evidence log. Updated 19 December after initial standalone implementation and review.
 
 | # | Expected section | Prepared material | Primary owner | Evidence still required |
 |---|---|---|---|---|
@@ -35,8 +35,9 @@ Use this page as the report index and presentation checklist. The instructor ima
 
 - [x] Proposed architecture, requirements, planning, metrics and failure analysis
 - [x] Single-host starter runnable and tested
+- [x] Sujith's standalone cluster, handover and dashboard core PRs reviewed and merged; see [prototype evidence](08-prototype.md)
 - [ ] Verified individual literature notes and citations
-- [ ] Physical-node inventory and independent core PR links
+- [ ] Physical-node inventory and remaining members' independent core PR links
 - [ ] Two-laptop proof with logs, annotated capture result if available
 - [ ] Resource and communication measurements, preliminary failure observation
 - [ ] Rehearsed slides/report and backup evidence from known-good run
