@@ -61,6 +61,15 @@ type Change =
 
 export type Delta = Change & { schema_version: 1; sequence: number; timestamp_ms: number };
 
+export const MAX_INVENTORY = 10_000;
+export const MAX_ACTIVITY = 100;
+
+export function recentActivity(items: Activity[]): Activity[] {
+  return [...items]
+    .sort((left, right) => right.timestamp_ms - left.timestamp_ms || left.id.localeCompare(right.id))
+    .slice(0, MAX_ACTIVITY);
+}
+
 const statuses = ['active', 'suspected', 'offline', 'draining', 'removed'] as const;
 const cameraStatuses = [...statuses, 'unavailable'] as const;
 const activityKinds = ['decision', 'recovery', 'membership'] as const;
@@ -99,7 +108,7 @@ function nullable<T>(value: unknown, parse: (value: unknown) => T): T | null {
 }
 
 function array<T>(value: unknown, parse: (value: unknown) => T): T[] {
-  if (!Array.isArray(value) || value.length > 10_000) throw new Error('Invalid list');
+  if (!Array.isArray(value) || value.length > MAX_INVENTORY) throw new Error('Invalid list');
   return value.map(parse);
 }
 
@@ -169,14 +178,18 @@ function unique<T>(items: T[], id: (item: T) => string): T[] {
 
 export function parseSnapshot(value: unknown): Snapshot {
   const item = object(value);
+  const nodes = unique(array(item.nodes, node), (entry) => entry.node_id);
+  const removed = new Set(nodes.filter((entry) => entry.status === 'removed').map((entry) => entry.node_id));
+  const cameras = unique(array(item.cameras, camera), (entry) => entry.camera_id);
+  const leader = nullable(item.leader_id, string);
   return {
     schema_version: version(item.schema_version),
     sequence: integer(item.sequence),
     timestamp_ms: timestamp(item.timestamp_ms),
-    leader_id: nullable(item.leader_id, string),
-    nodes: unique(array(item.nodes, node), (entry) => entry.node_id),
-    cameras: unique(array(item.cameras, camera), (entry) => entry.camera_id),
-    activity: unique(array(item.activity, activity), (entry) => entry.id),
+    leader_id: leader !== null && removed.has(leader) ? null : leader,
+    nodes: nodes.filter((entry) => entry.status !== 'removed'),
+    cameras: cameras.filter((entry) => entry.status !== 'removed' && !removed.has(entry.node_id)),
+    activity: recentActivity(unique(array(item.activity, activity), (entry) => entry.id)),
   };
 }
 

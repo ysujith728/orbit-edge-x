@@ -86,4 +86,38 @@ describe('stream synchronization', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(harness.opens).toBe(2);
   });
+
+  it('cleans up a synchronously failing stream exactly once', async () => {
+    const close = vi.fn();
+    const source: DashboardSource = {
+      snapshot: async () => base(),
+      stream: (handlers) => {
+        handlers.close();
+        return close;
+      },
+    };
+    const stop = monitor(source, () => {});
+    expect(close).toHaveBeenCalledTimes(1);
+    stop();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start a second snapshot when the same stream opens twice', async () => {
+    const snapshot = vi.fn(async () => base());
+    const source: DashboardSource = {
+      snapshot,
+      stream: (handlers) => {
+        handlers.open();
+        handlers.open();
+        return () => {};
+      },
+    };
+    const states: MonitorState[] = [];
+    const stop = monitor(source, (state) => states.push(state));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(snapshot).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)?.connection).toBe('connected');
+    stop();
+  });
 });

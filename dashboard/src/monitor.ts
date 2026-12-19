@@ -1,5 +1,5 @@
 import { type Connection, type Delta, type Snapshot } from './contracts';
-import { applyDelta } from './state';
+import { applyDelta, SequenceGap } from './state';
 import { type DashboardSource } from './source';
 
 export interface MonitorState {
@@ -73,13 +73,19 @@ export function monitor(source: DashboardSource, publish: (state: MonitorState) 
     clearTimeout(retry);
     const session = generation;
     const valid = () => !stopped && generation === session;
+    let opened = false;
     update({ connection: state.snapshot ? 'resyncing' : 'connecting', message: null });
     deadline = setTimeout(() => {
       if (valid()) reconnect('Connection timed out');
     }, 8_000);
     try {
-      disconnect = source.stream({
-        open: () => { if (valid()) void synchronize(session); },
+      const closeStream = source.stream({
+        open: () => {
+          if (valid() && !opened) {
+            opened = true;
+            void synchronize(session);
+          }
+        },
         delta: (event) => {
           if (!valid()) return;
           if (buffering) {
@@ -90,14 +96,17 @@ export function monitor(source: DashboardSource, publish: (state: MonitorState) 
           if (!state.snapshot) return;
           try {
             update({ snapshot: applyDelta(state.snapshot, event) });
-          } catch {
-            reconnect('Event sequence gap; reconnecting for a fresh snapshot');
+          } catch (error) {
+            reconnect(error instanceof SequenceGap
+              ? 'Event sequence gap; reconnecting for a fresh snapshot'
+              : 'Event could not be applied; reconnecting for a fresh snapshot');
           }
         },
         close: () => { if (valid()) reconnect('Event stream disconnected'); },
         error: (message) => { if (valid()) reconnect(message); },
       });
-      if (!valid()) disconnect?.();
+      if (valid()) disconnect = closeStream;
+      else closeStream();
     } catch (error) {
       if (valid()) reconnect(error instanceof Error ? error.message : 'Connection failed');
     }

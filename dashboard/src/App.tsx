@@ -36,7 +36,11 @@ function useNow(): number {
 }
 
 function timeLabel(ms: number): string {
-  return new Intl.DateTimeFormat('en-GB', {
+  const date = new Date(ms);
+  const today = new Date().toISOString().slice(0, 10);
+  const day = date.toISOString().slice(0, 10);
+  const prefix = day === today ? '' : day + ' ';
+  return prefix + new Intl.DateTimeFormat('en-GB', {
     hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC',
   }).format(ms) + ' UTC';
 }
@@ -135,7 +139,7 @@ function NodeDetail({ node, now }: { node: NodeState | undefined; now: number })
 }
 
 function cameraStatus(camera: CameraState, snapshot: Snapshot, now: number): string {
-  if (camera.status === 'unavailable') return 'unavailable';
+  if (camera.status === 'unavailable' || camera.status === 'offline' || camera.status === 'removed') return camera.status;
   const owner = snapshot.nodes.find((node) => node.node_id === camera.node_id);
   if (!owner) return 'unavailable';
   const status = displayStatus(owner, now);
@@ -229,7 +233,7 @@ export default function App() {
           <Metric label="Compute nodes" value={snapshot.nodes.length} subtitle="Registered membership" icon={<Server size={20} />} />
           <Metric label="Schedulable" value={schedulable ?? 0} subtitle="Active and fresh workers" icon={<ShieldCheck size={20} />} />
           <Metric label="Camera sources" value={snapshot.cameras.length} subtitle="Registered camera inventory" icon={<Camera size={20} />} />
-          <Metric label="Unavailable nodes" value={snapshot.nodes.length - (schedulable ?? 0)} subtitle="Stale, suspected, offline or draining" icon={<TriangleAlert size={20} />} />
+          <Metric label="Unschedulable" value={snapshot.nodes.length - (schedulable ?? 0)} subtitle="Stale, unavailable or ineligible" icon={<TriangleAlert size={20} />} />
         </div>
         <div className="primary-grid"><Topology snapshot={snapshot} now={now} selected={selectedNode?.node_id ?? null} onSelect={setSelected}/><NodeDetail node={selectedNode} now={now} /></div>
         <div className="secondary-grid"><CameraGrid snapshot={snapshot} now={now} /><Timeline snapshot={snapshot} /></div>

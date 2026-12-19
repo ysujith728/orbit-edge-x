@@ -124,8 +124,8 @@ main { width: 100%; max-width: 1600px; margin: 0 auto; padding: 28px clamp(18px,
 .event-membership { color: #477b9a; background: #e8f0f7; }
 .timeline-event > div { flex: 1; min-width: 0; }
 .event-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.event-heading strong { color: #284158; font-size: 12px; }
-.event-heading time { color: #7890a2; font-size: 10px; white-space: nowrap; }
+.event-heading strong { color: #284158; font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+.event-heading time { color: #7890a2; font-size: 10px; text-align: right; flex-shrink: 0; }
 .timeline-event p { color: #61778a; font-size: 11px; margin: 4px 0; line-height: 1.45; overflow-wrap: anywhere; }
 .timeline-event small { font-size: 10px; color: #6b8897; text-transform: capitalize; }
 .empty { text-align: center; padding: 35px 15px; color: #6f8497; font-size: 13px; background: #f8fafb; }

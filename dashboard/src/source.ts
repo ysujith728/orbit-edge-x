@@ -13,8 +13,9 @@ export interface DashboardSource {
 }
 
 export function liveSource(baseUrl: string): DashboardSource {
-  const base = new URL(baseUrl, window.location.origin);
-  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
+  const base = new URL(baseUrl);
+  if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password ||
+      base.pathname !== '/' || base.search || base.hash) {
     throw new Error('Enter an HTTP(S) API origin without credentials');
   }
   return {
