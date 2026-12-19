@@ -4,7 +4,7 @@
 
 ORBIT-EDGE X turns ordinary heterogeneous laptops into a LAN-connected edge cluster. A logical Head coordinates resources and assignments. Workers process video near each camera, exchange compact events, and can share eligible work when local capacity is exhausted. The research evaluates whether predictive placement using resource pressure and camera context improves service continuity, latency and bandwidth relative to simpler approaches.
 
-> **Stage — Review 1 foundation.** The repository contains a runnable synthetic-frame/HTTP prototype, development contracts and the team workflow. Real camera AI, multi-node scheduling, dashboard and quorum recovery are planned implementation cores.
+> **Stage — Review 1 foundation.** The repository contains a runnable synthetic-frame/HTTP prototype, Vignesh's standalone resource monitoring and scoring module, development contracts and the team workflow. Real camera AI, multi-node scheduling, dashboard and quorum recovery are planned implementation cores.
 
 ## Start in five minutes
 
@@ -18,6 +18,16 @@ python -m orbit_edge demo
 ```
 
 The demo starts a loopback Head, generates image pixels at a worker, runs a simple threshold detector and posts actual detection events. It prints an observed local processing/HTTP round-trip summary. Synthetic data and single-host execution are explicitly labeled.
+
+Run the standalone resource sampler and full suite with the pinned project dependencies:
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+python -m src.resource_management.resource_monitor --node-id laptop-a --cpu-interval 0.25
+```
+
+The sampler reports real host resource measurements and a weighted headroom score. See [Vignesh's Module 1.3 evidence](docs/progress/module-1/vignesh.md).
 
 To exercise real network transport between two machines on an authorized LAN:
 
@@ -70,6 +80,7 @@ All members participate in literature, architecture, experiments and documentati
 | Path | Purpose |
 |---|---|
 | `orbit_edge/` | Shared contract and Review 1 executable starter |
+| `src/resource_management/`, `shared/` | Existing resource sampler, scoring and typed task/telemetry contracts |
 | `tests/` | Contract and prototype checks |
 | `prototype/` | Review 1 run guide and evidence instructions |
 | `.claude/skills/` | Reusable core, integration and evidence workflows |
