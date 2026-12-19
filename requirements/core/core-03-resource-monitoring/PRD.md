@@ -4,6 +4,8 @@ Owner **Vignesh** · reviewer Sujith · due 2026-12-24 · SORs SOR-02
 
 ## Outcome
 
+Existing foundation: [PR #1](https://github.com/ysujith728/orbit-edge-x/pull/1) delivers the standalone sampling, task/telemetry schemas and scoring. Extend that code with periodic application-level metrics, profiling and integration adapters; review existing tests before changing the contracts.
+
 Real resource sample collection and capability profiling. Deliver a runnable independently testable module, sample input/output and evidence. The first component implementation accepts fixtures regardless of peer progress.
 
 - Input: Injected sample provider or psutil/OS measurement; fake workload metrics.

@@ -20,6 +20,7 @@ This branch is the source of truth for scope, architecture, SORs, core acceptanc
 | [Literature survey](research/literature.md) | Research comparisons and gap |
 | [LF Edge assessment](research/lf-edge.md) | Fit, proposed adoption and demonstration gate |
 | [Evaluation protocol](research/evaluation.md) | Baselines, metrics and experiments |
+| [Existing resource module evidence](docs/progress/module-1/vignesh.md) | Vignesh's merged resource-monitoring contribution and controlled CPU-load results |
 | [Deployment and testbed](architecture/deployment.md) | Physical setup, operational plan and failure handling |
 
 **Target review:** 6–7 January 2027 (tentative). Planning dates after this review are internal team targets and should be revised against the confirmed college calendar.

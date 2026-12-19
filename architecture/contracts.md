@@ -4,6 +4,8 @@
 
 The main branch's `orbit_edge/contracts.py` is the first runnable envelope fixture. Component contracts below are v1 design targets. Agree on names, validation and compatibility before adding production code. Fixture implementations must supply predictable inputs and failure cases.
 
+The merged `shared/_resource_event.py`, `shared/telemetry.py` and `shared/task.py` provide existing typed Pydantic v1 resource/task envelopes. Preserve their public fields. In adapters, convert `timestamp` (timezone-aware UTC datetime) to epoch milliseconds, `available_memory_mb` (decimal MB) to bytes, retain `event_id`, map `cpu_percent` to `cpu_pct`, and retain positive `attempt_id` as the task-attempt identifier. For tasks, `clip_id` is the portable payload reference and `task_type` is capability/type. New optional fields for queue, RTT, profiling or epoch must be reviewed by component owners. The original telemetry topic `orbit/nodes/{node_id}/telemetry` is supported during migration to the namespaced v1 topic if the MQTT adapter is adopted.
+
 | Type | Required fields and units | Producer → consumer |
 |---|---|---|
 | NodeRegistration | node_id UUID/opaque persistent ID, endpoint, capabilities {cpu_cores, memory_bytes, providers, models}, cameras[], version | C01 worker → Head |

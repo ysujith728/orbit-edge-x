@@ -13,6 +13,8 @@
 ```sh
 python -m unittest discover -s tests -v
 python -m orbit_edge demo
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
 Add tests for new or changed behavior. Use fixtures for independent development. Shared schema changes require backward-compatible additions or a version bump agreed by all affected core owners. If your module needs a peer interface still being implemented, use its fixture and document the substitution.

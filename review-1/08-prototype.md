@@ -20,6 +20,10 @@ Execution on a single Windows development host using Python 3.13.2. Synthetic gr
 
 Three tests passed: deterministic moving square detection, schema version rejection, authenticated HTTP plus duplicate handling. The HTTP check also rejected unauthorized snapshot reads and conflicting duplicate content.
 
+## Resource monitoring evidence
+
+Vignesh's [Module 1.3 evidence](../docs/progress/module-1/vignesh.md) reports a controlled physical Windows laptop CPU-load experiment. Median CPU use increased from 5.4% to 26.8%; median headroom score fell from 0.660 to 0.530. The sampler and contracts were merged and verified alongside the starter on 19 December: 36 tests passed. A separate actual sample on the development host reported 12 logical cores, 3.1% CPU, 82.3% RAM usage and score 0.6522. This is local monitoring evidence; scheduler placement is still awaiting integration.
+
 The 20-frame workload delivered 20 retained events; metadata JSON payload was approximately 7.47% of raw grayscale pixel size. These are one-host preliminary observations, sensitive to host load. Actual packet overhead, physical network, model accuracy and baseline end-to-end latency remain unmeasured.
 
 ## Demonstration script
@@ -39,7 +43,7 @@ The 20-frame workload delivered 20 retained events; metadata JSON payload was ap
 | Actual HTTP edge-to-Head transfer (loopback) | Verified | Harshith |
 | Two physical nodes, actual network measurements | Pending | Sujith + Harshith |
 | Real video processing / consented clip | Pending | Bhavith |
-| Hardware telemetry and resource observations | Pending | Vignesh |
+| Hardware telemetry and resource observations | Verified standalone sampler; integrated telemetry pending | Vignesh |
 | Scheduler and handover fixture | Pending | Vignesh + Sujith |
 | Failure, replay and quorum tests | Planned | Harshith |
 

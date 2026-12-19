@@ -1,12 +1,12 @@
 # Task board — initial assignment
 
-As of 19 December 2026. Starter passes local smoke tests; all below are planned team assignments. Dates are internal deadlines.
+As of 19 December 2026. Starter and Vignesh's resource monitor pass the full test suite. Dates are internal deadlines.
 
 | ID | Work | Owner | Reviewer | Target | Status |
 |---|---|---|---|---|---|
 | [CORE-01](../requirements/core/core-01-cluster-membership/PRD.md) | Node registration and heartbeat registry | Sujith | Harshith | 2026-12-24 | Planned |
 | [CORE-02](../requirements/core/core-02-camera-inference/PRD.md) | Capture and local object detection | Bhavith | Vignesh | 2026-12-27 | Planned |
-| [CORE-03](../requirements/core/core-03-resource-monitoring/PRD.md) | Real resource sample collection and capability profiling | Vignesh | Sujith | 2026-12-24 | Planned |
+| [CORE-03](../requirements/core/core-03-resource-monitoring/PRD.md) | Real resource sample collection and capability profiling | Vignesh | Sujith | 2026-12-24 | Foundation merged; extend app metrics/profile |
 | [CORE-04](../requirements/core/core-04-communication-peer/PRD.md) | HTTP transport, optional NanoMQ adapter and peer execution interface | Harshith | Bhavith | 2026-12-27 | Planned |
 | [CORE-05](../requirements/core/core-05-handover-context/PRD.md) | Topology-based handover hints | Sujith | Bhavith | 2027-01-02 | Planned |
 | [CORE-06](../requirements/core/core-06-local-tracking/PRD.md) | Local tracking with short-lived IDs | Bhavith | Sujith | 2027-01-02 | Planned |

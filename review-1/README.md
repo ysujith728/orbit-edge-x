@@ -9,7 +9,7 @@ Use this page as the report index and presentation checklist. The instructor ima
 | 3 | Services and performance metrics | [Evaluation protocol](../research/evaluation.md), [SOR](../requirements/SOR.md) | Vignesh | Measurement script or sample output |
 | 4 | Analysis and selection of architecture | [Architecture](../architecture/README.md), [LF Edge](../research/lf-edge.md) | Sujith | Explain alternatives and selected architecture |
 | 5 | Initial development, deployment and maintenance plan | [Deployment](../architecture/deployment.md), [Roadmap](../implementation-plan/roadmap.md) | Harshith | Host inventory, deployment commands, container trial if ready |
-| 6 | Preliminary resource management analysis | [Resource management](../architecture/resource-management.md) | Vignesh | Real CPU/RAM/latency sample, constraints justification |
+| 6 | Preliminary resource management analysis | [Resource management](../architecture/resource-management.md), [real sampler evidence](../docs/progress/module-1/vignesh.md) | Vignesh | Integrated latency sample and constraints justification |
 | 7 | Proposed testbed architecture | [Testbed block diagram](../architecture/deployment.md#experimental-layout) | Sujith | Device matrix, actual LAN layout and source IDs |
 | 8 | Initial prototyping and experimentation | [Demo and evidence](08-prototype.md) | All | Physical LAN run and local camera/analytics if ready |
 | 9 | Preliminary failure analysis | [Deployment failure analysis](../architecture/deployment.md#failure-analysis) | Harshith | Preliminary failure observation, recovery idea and limits |
