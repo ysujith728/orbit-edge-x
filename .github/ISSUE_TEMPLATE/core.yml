@@ -1,0 +1,22 @@
+name: Core implementation
+description: Plan or track a standalone or integration core
+title: "[CORE/INT-XX] "
+body:
+  - type: input
+    id: owner
+    attributes:
+      label: Owner and reviewer
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope, SOR IDs and dependencies
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance checks and evidence
+    validations:
+      required: true

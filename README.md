@@ -1,130 +1,83 @@
 # ORBIT-EDGE X
 
-### An Intelligent Self-Organizing Hierarchical Edge Computing Framework for Predictive Resource Orchestration, Collaborative Multi-Camera Intelligence, and Fault-Tolerant Execution
+**Self-organizing edge computing for collaborative camera analytics and resilient workload orchestration.**
 
-> **Project Type:** Distributed Edge Computing & Computer Vision  
-> **Deployment Model:** Software-based, multi-laptop LAN/Wi-Fi cluster (no specialized IoT hardware required)  
-> **Primary Demonstration:** Collaborative multi-camera video analytics  
-> **Project Status:** **Foundation / Documentation Stage** *(Architecture and research design documented; application source modules are not yet implemented.)*
+ORBIT-EDGE X turns ordinary heterogeneous laptops into a LAN-connected edge cluster. A logical Head coordinates resources and assignments. Workers process video near each camera, exchange compact events, and can share eligible work when local capacity is exhausted. The research evaluates whether predictive placement using resource pressure and camera context improves service continuity, latency and bandwidth relative to simpler approaches.
 
----
+> **Stage — Review 1 foundation.** The repository contains a runnable synthetic-frame/HTTP prototype, development contracts and the team workflow. Real camera AI, multi-node scheduling, dashboard and quorum recovery are planned implementation cores.
 
-## 1. Project Overview & Problem Being Solved
+## Start in five minutes
 
-Centralized video analytics pipelines continuously stream raw video feeds to a single cloud or central server, saturating local wireless networks, introducing high latency, and creating a single point of failure. Conversely, completely isolated edge devices cannot share idle compute across heterogeneous machines or maintain global object identities across multiple camera views.
+Requires Git and Python 3.11–3.13. The starter uses only the standard library.
 
-**ORBIT-EDGE X** is a software-based hierarchical edge computing platform that organizes multiple heterogeneous laptops over a local LAN/Wi-Fi network into a self-managing cluster:
-
-- **Head Edge Node:** Coordinates cluster membership, heartbeats, resource monitoring, predictive load assessment, task scheduling, workload migration, global cross-camera identity association, and dashboard APIs.
-- **Worker Edge Nodes:** Perform local video decoding, AI object detection, single-camera tracking, selective appearance feature extraction, and persistent event buffering close to each data source.
-- **Fault-Tolerant Collaboration:** Workers exchange compact tracking metadata instead of raw video, survive temporary LAN disconnections using local SQLite buffers, recover from Worker crashes via checkpointed task reassignment, and support quorum-based Head failover as an advanced extension.
-
----
-
-## 2. Key Features (Planned)
-
-- **Multi-Laptop Hierarchical Cluster:** Automatic node registration, capability profiling, and heartbeat lease monitoring over standard LAN/Wi-Fi.
-- **Local Edge AI Pipeline:** Decoupled object detection (`YOLO` / `YOLOX` via `ONNX Runtime` or `PyTorch`), local tracking (`ByteTrack`), and selective Re-ID (`OSNet`).
-- **Collaborative Cross-Camera Intelligence:** Spatio-temporal global identity association using compact tracklet metadata and embeddings without streaming raw video.
-- **Predictive & Resource-Aware Scheduling:** Real-time `psutil` / optional `nvidia-ml-py` telemetry feeding heuristic scheduling first, followed by short-horizon `scikit-learn` load forecasting.
-- **Adaptive Inference:** Dynamic adjustment of input resolution, frame stride, and model size under resource pressure while tracking `HOTA` / `IDF1` quality impact.
-- **Connectivity-Aware Buffering & Checkpointed Recovery:** SQLite WAL local buffering during disconnections, idempotent reconciliation on reconnect, and application-level task checkpoints.
-- **Fault-Tolerant Control Plane (Extension):** Replicated control-plane state and quorum leader election via `etcd` (Raft) in $\ge 3$-node clusters.
-- **Cluster Digital Twin Dashboard:** Live React + TypeScript + Vite web interface visualizing cluster topology, resource telemetry, camera assignments, global tracks, and recovery events.
-
----
-
-## 3. Architecture Overview
-
-```mermaid
-flowchart TB
-    UI["Web Dashboard (React + TypeScript + Vite)"]
-    HEAD["Primary Head Edge Node\nOrchestrator, Predictor, Scheduler & Global ID Engine"]
-    B["Worker Edge Node 1\nCamera 1 Inference + SQLite Buffer"]
-    C["Worker Edge Node 2\nCamera 2 Inference + SQLite Buffer"]
-    D["Worker Edge Node 3 (Standby Head Candidate)\nCamera 3 Inference + SQLite Buffer"]
-    ETCD["Replicated Control State\n(Optional etcd / Raft Quorum)"]
-
-    UI <-->|REST / WebSockets| HEAD
-    HEAD <-->|gRPC Control & Telemetry| B
-    HEAD <-->|gRPC Control & Telemetry| C
-    HEAD <-->|gRPC Control & Telemetry| D
-    B <-.->|Compact Metadata| C
-    C <-.->|Compact Metadata| D
-    HEAD <-->|Optional Failover| ETCD
+```sh
+git clone https://github.com/ysujith728/orbit-edge-x.git
+cd orbit-edge-x
+python -m unittest discover -s tests -v
+python -m orbit_edge demo
 ```
 
-Pre-recorded streams from multi-camera benchmarks (`CityFlowV2`, `MMPTrack`, `Wildtrack`) are replayed as local camera feeds across laptops so the team can benchmark distributed edge intelligence without purchasing physical CCTV hardware or embedded boards. See [`docs/architecture.md`](./docs/architecture.md) for detailed control-plane/data-plane flows, task lifecycles, and failure models.
+The demo starts a loopback Head, generates image pixels at a worker, runs a simple threshold detector and posts actual detection events. It prints an observed local processing/HTTP round-trip summary. Synthetic data and single-host execution are explicitly labeled.
 
----
+To exercise real network transport between two machines on an authorized LAN:
 
-## 4. Technology Stack Summary
+```sh
+# Head laptop (replace the bind address with its local LAN IP)
+python -m orbit_edge head --host 192.168.1.10 --port 8765 --token review-local
+# Worker laptop (replace the URL with the same Head IP)
+python -m orbit_edge worker --head http://192.168.1.10:8765 --node laptop-b --token review-local --frames 20
+```
 
-| Layer | Core / Recommended Technologies | Reference |
+Use your actual IP and a shared private session token. The starter HTTP endpoint is for an isolated trusted test LAN. Inspect `/health` or the authenticated `/snapshot` endpoint. Never expose it publicly.
+
+## Target architecture
+
+```mermaid
+flowchart LR
+  C1[Camera A] --> W1[Worker A]
+  C2[Camera B] --> W2[Worker B]
+  C3[Camera C] --> W3[Worker C]
+  W1 <-->|Telemetry and commands| H[Active Head]
+  W2 <-->|Telemetry and commands| H
+  W3 <-->|Telemetry and commands| H
+  W1 <-->|Metadata and eligible tasks| W2
+  H <-->|Quorum state| Q[Three control voters]
+  H --> D[Command Center]
+```
+
+The target integrates nine capabilities: cluster management, resource monitoring, intelligent scheduling, adaptive inference, cross-camera identity, predictive handover, task offloading, fault-tolerant leadership, and offline synchronization. The dashboard, Chaos Lab and Benchmark Lab make those capabilities observable. LF Edge NanoMQ is a planned alternative metadata transport.
+
+## Team and ownership
+
+| Member | Primary implementation | Additional ownership |
 |---|---|---|
-| **Control Plane & APIs** | Python 3.11+, FastAPI, Pydantic, gRPC, WebSockets (`MQTT`/Mosquitto optional) | [`docs/resources.md`](./docs/resources.md#3-backend-and-communication) |
-| **Computer Vision & AI** | PyTorch, ONNX Runtime, OpenCV, Ultralytics YOLO (or YOLOX), ByteTrack, Torchreid/OSNet | [`docs/resources.md`](./docs/resources.md#4-computer-vision-and-ai) |
-| **Telemetry & Scheduling** | psutil, nvidia-ml-py (optional), SciPy, Scikit-learn (`XGBoost`, `OR-Tools`, `SB3` later) | [`docs/resources.md`](./docs/resources.md#5-scheduling-and-optimization) |
-| **Persistence & State** | SQLite (WAL local buffer), PostgreSQL (Head history), `etcd` (optional Head failover) | [`docs/resources.md`](./docs/resources.md#6-databases-and-caching) |
-| **Dashboard & Metrics** | React, TypeScript, Vite, Recharts, Prometheus, Plotly | [`docs/resources.md`](./docs/resources.md#7-frontend-and-dashboard) |
-| **Testing & Impairment** | pytest, Ruff, Toxiproxy, Linux `tc/netem`, `iperf3`, Docker Compose | [`docs/resources.md`](./docs/resources.md#10-testing-and-benchmarking) |
+| Sujith (M1) | Distributed node management | Dashboard, camera handover coordination |
+| Bhavith (M2) | Edge AI and video analytics | Local inference, tracking, identity matching |
+| Vignesh (M3) | Resource management and scheduling | Monitoring, quality policy, benchmark analysis |
+| Harshith (M4) | Communication, deployment and fault tolerance | Offload transport, durable outbox, quorum recovery |
 
-*(Full catalog with official URLs, priority tiers, licenses, and setup instructions: [`docs/resources.md`](./docs/resources.md).)*
+All members participate in literature, architecture, experiments and documentation.
 
----
+## Work on a core
 
-## 5. Planned Project Modules
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+2. Fetch the [documentation branch](https://github.com/ysujith728/orbit-edge-x/tree/documentation). Its implementation plan assigns dates, owners, PR reviewers and integration dependencies.
+3. On main, create `feature/core-XX-short-name`, implement only its module against the shared contract or fixture, and open a PR with its acceptance evidence.
+4. Integration cores join independently tested modules. Create a separate PR once their prerequisites pass.
 
-1. **Cluster Membership & Heartbeat Service** (`Head` & `Worker` registration, leases, capability profiles)
-2. **Telemetry Collector & Predictive Resource Monitor** (`psutil`/NVML sampling, short-horizon pressure forecasting)
-3. **Intelligent Task Scheduler & Migration Coordinator** (weighted heuristic -> predictive placement + checkpoints)
-4. **Worker Video Analytics Engine** (`OpenCV` -> `YOLO`/`ONNX` -> `ByteTrack` -> selective `OSNet`)
-5. **Global Cross-Camera Identity Engine** (topology-constrained tracklet matching & uncertainty preservation)
-6. **Adaptive Inference Controller** (resolution, frame stride, and model-size adaptation)
-7. **Connectivity-Aware Outbox & Sync Manager** (SQLite WAL buffering + idempotent replay)
-8. **Fault-Tolerant Consensus Module** (optional `etcd`/Raft Standby Head promotion)
-9. **Digital Twin Web Dashboard** (React + TypeScript + FastAPI WebSockets)
-10. **Evaluation & Network Impairment Harness** (`TrackEval`, `tc/netem`, `Toxiproxy`, experiment runner)
+## Repository map
 
----
-
-## 6. Development Roadmap
-
-| Phase | Milestone | Scope |
-|---|---|---|
-| **Phase 0 (Current)** | **Foundation & Architecture** | Repository governance, verified resource/dataset/paper catalogues, architecture & experiment specs |
-| **Phase 1 (MVP)** | **Core Head/Worker Cluster** | Node registration, heartbeats, local `YOLO + ByteTrack` execution, gRPC/FastAPI comms, basic heuristic scheduler, SQLite buffering |
-| **Phase 2** | **Collaborative Tracking & Dashboard** | Selective `OSNet` Re-ID, Head global ID association (`CityFlowV2`/`MMPTrack`), live React Digital Twin UI |
-| **Phase 3** | **Predictive & Adaptive Orchestration** | `scikit-learn` load prediction, adaptive resolution/FPS policies, checkpointed task migration, `tc/netem`/`Toxiproxy` testing |
-| **Phase 4** | **Fault-Tolerant Control Plane** | `etcd` replicated control state and quorum-based Standby Head failover across 3+ laptops |
-| **Phase 5 (Research)** | **Comparative Evaluation & Extensions** | Full EXP-1..EXP-9 benchmark runs, optional `OR-Tools`/RL scheduling or layer partitioning experiments |
-
----
-
-## 7. Documentation Index
-
-| Document | Purpose |
+| Path | Purpose |
 |---|---|
-| [`docs/architecture.md`](./docs/architecture.md) | System architecture, Head/Worker responsibilities, Mermaid diagrams, task lifecycle, fault recovery |
-| [`docs/research.md`](./docs/research.md) | Problem statement, literature gap, research objectives, hypotheses, baselines, methodology |
-| [`docs/resources.md`](./docs/resources.md) | Verified technical resource catalogue with official URLs, priorities, licenses, and setup notes |
-| [`docs/datasets.md`](./docs/datasets.md) | Verified dataset catalogue (`CityFlowV2`, `MMPTrack`, `Wildtrack`, `MOT17`, `MOT20`, `DanceTrack`), licensing, prep |
-| [`docs/research-papers.md`](./docs/research-papers.md) | Curated academic literature grouped across 9 core research topics with DOIs and relevance |
-| [`docs/experiments.md`](./docs/experiments.md) | Controlled evaluation matrix, baselines, network impairment profiles, and metrics (`HOTA`, `IDF1`, latency) |
-| [`docs/repository-workflow.md`](./docs/repository-workflow.md) | Branching strategy, PR rules, releases, and data handling policies |
-| [`datasets/README.md`](./datasets/README.md) | Quick-start rules for local dataset storage outside Git |
-| [`models/README.md`](./models/README.md) | Quick-start rules for local pretrained weights and license checks |
-| [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Engineering standards, commit conventions, and PR checklist |
-| [`SECURITY.md`](./SECURITY.md) | Prototype security boundaries and reporting guidelines |
+| `orbit_edge/` | Shared contract and Review 1 executable starter |
+| `tests/` | Contract and prototype checks |
+| `prototype/` | Review 1 run guide and evidence instructions |
+| `.claude/skills/` | Reusable core, integration and evidence workflows |
+| `.github/` | CI, issues and pull request template |
+| [documentation](https://github.com/ysujith728/orbit-edge-x/tree/documentation) | Architecture, SORs, per-core specifications, literature, evaluation, project schedule and Review 1 materials |
 
----
+Review 1 is tentatively **6–7 January 2027**. The team’s immediate goal is a repeatable data generation → edge processing → network event → Head demonstration, supported by the instructor’s nine required report sections.
 
-## 8. Setup & Implementation Status
+## Research principles
 
-- **Implementation Status:** Foundation stage only. No Python runtime modules (`src/`), frontend packages, or automated `pytest` suites exist in the repository yet.
-- **Configured Repository Infrastructure:**
-  - Environment configuration template: [`.env.example`](./.env.example)
-  - Binary/data exclusion rules: [`.gitignore`](./.gitignore)
-  - CI linting workflow (Python 3.11 + `Ruff`): [`.github/workflows/python-ci.yml`](./.github/workflows/python-ci.yml)
-  - Issue & PR templates under [`.github/`](./.github/)
-- **Next Step for Contributors:** Follow the development roadmap starting with Phase 1 (Head/Worker skeleton and local single-camera `MOT17` inference verification).
+Local video processing, bounded queues, typed messages, explicit uncertainty, consented footage, reproducible comparisons and real observations. The eventual cluster is designed to continue permitted local processing during a Head outage.
