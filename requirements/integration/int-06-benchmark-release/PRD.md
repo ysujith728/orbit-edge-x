@@ -1,0 +1,9 @@
+# INT-06 — Matched baselines, failure and scalability runs, final report/demo
+
+Owner **Vignesh** · reviewer Bhavith · due 2027-02-12 · SORs SOR-14,17
+
+Prerequisites: INT-01 through INT-05 + C11. Start fixtures immediately, connect actual modules after component acceptance. Instrument central, independent, static and predictive modes; repeat trials, analyze distribution and trade-offs, gather all member evidence. Bundle manifests, plots and demo sequence.
+
+Acceptance: Complete measured comparison or document unavailable run with cause; rerun clean setup; check every SOR and prepare final evidence and limitations.
+
+[Design](DESIGN.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)
