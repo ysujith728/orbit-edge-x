@@ -87,7 +87,7 @@ class HandoverPredictor:
             self._tracks.popitem(last=False)
 
     def _rank(
-        self, edges: list[CameraEdge], previous: TrackEvent, event: TrackEvent
+        self, edges: list[CameraEdge], previous: TrackEvent, event: TrackEvent, now_ms: int
     ) -> tuple[Candidate, ...]:
         old_x, old_y = previous.center
         x, y = event.center
@@ -96,17 +96,22 @@ class HandoverPredictor:
         if distance < 1e-6:
             return ()
         speed = distance / ((event.timestamp_ms - previous.timestamp_ms) / 1000)
-        eligible = [
-            edge for edge in edges
-            if edge.exit_zone.contains(event.center) and not edge.exit_zone.contains(previous.center)
-        ]
-        total_history = sum(edge.transition_count + 1 for edge in eligible)
-        candidates = []
-        for edge in eligible:
+        eligible: list[tuple[CameraEdge, float, int]] = []
+        for edge in edges:
+            if not edge.exit_zone.contains(event.center) or edge.exit_zone.contains(previous.center):
+                continue
             direction_x, direction_y = edge.direction.vector()
             alignment = (dx * direction_x + dy * direction_y) / distance
             if alignment <= 0:
                 continue
+            expiry = event.timestamp_ms + edge.transit_max_ms + self._expiry_grace_ms
+            eligible.append((edge, alignment, expiry))
+        viable = [route for route in eligible if route[2] > now_ms]
+        # Retain expired candidates only when every direction-compatible route has expired.
+        routes = viable or eligible
+        total_history = sum(edge.transition_count + 1 for edge, _, _ in routes)
+        candidates = []
+        for edge, alignment, expiry in routes:
             nominal_ms = (edge.transit_min_ms + edge.transit_max_ms) / 2
             raw_travel = nominal_ms * edge.reference_speed / speed
             travel_ms = min(max(raw_travel, edge.transit_min_ms), edge.transit_max_ms)
@@ -117,7 +122,7 @@ class HandoverPredictor:
                 camera_id=edge.target_camera_id,
                 score=round(score, 6),
                 estimated_arrival_ms=event.timestamp_ms + round(travel_ms),
-                expires_at_ms=event.timestamp_ms + edge.transit_max_ms + self._expiry_grace_ms,
+                expires_at_ms=expiry,
             ))
         return tuple(sorted(candidates, key=lambda candidate: (-candidate.score, candidate.camera_id)))
 
@@ -140,7 +145,7 @@ class HandoverPredictor:
             return Prediction("no_route")
         if previous is None:
             return Prediction("tracking")
-        candidates = self._rank(edges, previous, event)
+        candidates = self._rank(edges, previous, event, now_ms)
         if not candidates:
             return Prediction("tracking")
         best = candidates[0]

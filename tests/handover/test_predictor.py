@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from orbit_edge.handover import HandoverPredictor, Topology, TrackEvent
+from orbit_edge.handover import CameraEdge, HandoverHint, HandoverPredictor, Topology, TrackEvent
 from orbit_edge.handover.fixtures import (
     RIGHT_ZONE,
     edge,
@@ -120,6 +120,46 @@ def test_late_crossing_expires_without_publishing():
     assert predictor.active_hints() == ()
 
 
+def test_expired_preferred_route_does_not_suppress_valid_alternative():
+    short = edge("A", "B", RIGHT_ZONE, "right", 50)
+    long = CameraEdge(source_camera_id="A", target_camera_id="C", exit_zone=RIGHT_ZONE,
+                      direction="right", transit_min_ms=5_000, transit_max_ms=10_000)
+    clock = Clock()
+    predictor = clock.predictor(Topology(edges=(short, long)))
+    clock.consume(predictor, "A", "object", 0, (0.65, 0.45))
+    clock.now = 6_000
+    result = predictor.consume(track_event("A", "object", 1_000, (0.85, 0.45)))
+    assert result.status == "hint"
+    assert result.hint.target_camera_id == "C"
+    assert result.hint.estimated_arrival_ms == 8_500
+    assert [item.camera_id for item in result.candidates] == ["C"]
+
+
+def test_opposing_route_history_does_not_reduce_eligible_confidence():
+    topology = Topology(edges=(
+        edge("A", "B", RIGHT_ZONE, "right", 0),
+        edge("A", "C", RIGHT_ZONE, "left", 100),
+    ))
+    clock = Clock()
+    predictor = clock.predictor(topology)
+    clock.consume(predictor, "A", "object", 0, (0.65, 0.45))
+    result = clock.consume(predictor, "A", "object", 1_000, (0.85, 0.45))
+    assert result.hint.target_camera_id == "B"
+    assert result.hint.confidence == pytest.approx(1.0)
+
+
+def test_invalid_hint_target_or_arrival_rejected():
+    clock = Clock()
+    predictor = clock.predictor()
+    clock.consume(predictor, "A", "object", 0, (0.65, 0.45))
+    hint = clock.consume(predictor, "A", "object", 1_000, (0.85, 0.45)).hint
+    payload = hint.model_dump(mode="json")
+    with pytest.raises(ValidationError):
+        HandoverHint.model_validate({**payload, "target_camera_id": "A"})
+    with pytest.raises(ValidationError):
+        HandoverHint.model_validate({**payload, "estimated_arrival_ms": hint.expires_at_ms + 1})
+
+
 def test_far_future_and_old_events_are_stale():
     clock = Clock()
     predictor = clock.predictor()
@@ -132,6 +172,7 @@ def test_far_future_and_old_events_are_stale():
     {"schema_version": 2},
     {"bbox": [0.8, 0.8, 0.1, 0.1]},
     {"bbox": [0.1, 0.1, 1.5, 0.9]},
+    {"bbox": ["0.1", 0.1, 0.5, 0.9]},
     {"timestamp_ms": -1},
     {"synthetic": "true"},
 ])

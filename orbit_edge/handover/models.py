@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Identifier = Annotated[str, StringConstraints(min_length=1, max_length=128, pattern=r"^[^/+#\s\x00]+$")]
-Coordinate = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Coordinate = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
 Timestamp = Annotated[int, Field(strict=True, ge=0)]
 Version = Annotated[int, Field(strict=True, ge=1, le=1)]
 
@@ -55,7 +55,7 @@ class CameraEdge(Contract):
     direction: Direction
     transit_min_ms: Annotated[int, Field(strict=True, gt=0)]
     transit_max_ms: Annotated[int, Field(strict=True, gt=0)]
-    reference_speed: Annotated[float, Field(gt=0, allow_inf_nan=False)] = 0.2
+    reference_speed: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)] = 0.2
     transition_count: Annotated[int, Field(strict=True, ge=0)] = 0
 
     @model_validator(mode="after")
@@ -116,6 +116,14 @@ class HandoverHint(Contract):
     hint_id: UUID
     source_track: SourceTrack
     target_camera_id: Identifier
-    confidence: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+    confidence: Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
     estimated_arrival_ms: Timestamp
     expires_at_ms: Timestamp
+
+    @model_validator(mode="after")
+    def valid_hint(self):
+        if self.source_track.camera_id == self.target_camera_id:
+            raise ValueError("handover must target another camera")
+        if self.estimated_arrival_ms > self.expires_at_ms:
+            raise ValueError("handover arrival must be within its validity window")
+        return self
