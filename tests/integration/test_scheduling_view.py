@@ -7,7 +7,7 @@ import pytest
 from orbit_edge.cluster.models import NodeRegistration, SessionRequest
 from orbit_edge.cluster.registry import ClusterRegistry
 from orbit_edge.integration.scheduling_view import SchedulingView
-from orbit_edge.scheduler.models import Task
+from orbit_edge.scheduler.models import PlacementDecision, Task
 from shared.telemetry import RuntimeTelemetry
 
 START = 1_800_000_000_000
@@ -111,9 +111,11 @@ def test_loopback_snapshot_stream_and_reconnect():
     from orbit_edge.integration.dashboard_http import create_dashboard_app
 
     async def exercise():
-        registry, _, _ = cluster()
+        registry, sessions, _ = cluster()
         view = SchedulingView(registry)
-        app = create_dashboard_app(view, clock_ms=lambda: START)
+        app = create_dashboard_app(
+            view, clock_ms=lambda: START, allow_worker_input=True
+        )
         runner = web.AppRunner(app)
         await runner.setup()
         site = web.TCPSite(runner, "127.0.0.1", 0)
@@ -127,10 +129,32 @@ def test_loopback_snapshot_stream_and_reconnect():
                         snap = await response.json()
                     assert len(snap["nodes"]) == 2
                     assert snap["schema_version"] == 1
-                    view.ingest(sample("right", START), START)
-                    expected = view.schedule(
-                        task(START), START, leader_epoch=1, assignment_epoch=1
-                    )
+                    telemetry = sample("right", START)
+                    envelope = {
+                        "heartbeat": {"session_id": sessions["right"], "sequence": 0},
+                        "telemetry": telemetry.model_dump(mode="json"),
+                    }
+                    worker = {"Authorization": "Bearer right-testing-credential"}
+                    async with client.post(
+                        f"{url}/v1/telemetry", json=envelope, headers=worker
+                    ) as response:
+                        assert response.status == 200
+                        assert (await response.json())["event_id"] == str(
+                            telemetry.event_id
+                        )
+                    async with client.post(
+                        f"{url}/v1/telemetry", json=envelope, headers=worker
+                    ) as response:
+                        assert response.status == 409
+                    async with client.post(
+                        f"{url}/v1/placement",
+                        json=task(START).model_dump(mode="json"),
+                        headers={"Authorization": "Bearer join-fixture"},
+                    ) as response:
+                        assert response.status == 200
+                        expected = PlacementDecision.model_validate(
+                            await response.json()
+                        )
                     update = await socket.receive_json(timeout=2)
                     event = await socket.receive_json(timeout=2)
                     assert update["sequence"] == snap["sequence"] + 1

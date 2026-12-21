@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import os
 from datetime import UTC, datetime
 from secrets import token_urlsafe
 from time import time_ns
@@ -118,10 +119,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--dashboard-origin", default="http://127.0.0.1:5173")
+    parser.add_argument(
+        "--worker-input",
+        action="store_true",
+        help="accept local authenticated worker telemetry",
+    )
     args = parser.parse_args()
-    join = token_urlsafe()
-    view = SchedulingView(ClusterRegistry(join))
-    app = create_dashboard_app(view, dashboard_origin=args.dashboard_origin)
+    join = (
+        os.environ.get("ORBIT_TESTBED_JOIN_TOKEN")
+        if args.worker_input
+        else token_urlsafe()
+    )
+    if not join:
+        parser.error("worker input requires ORBIT_TESTBED_JOIN_TOKEN")
+    view = SchedulingView(ClusterRegistry(join, node_limit=256))
+    app = create_dashboard_app(
+        view,
+        dashboard_origin=args.dashboard_origin,
+        allow_worker_input=args.worker_input,
+    )
 
     async def synthetic_worker_lifecycle(_app):
         task = asyncio.create_task(scenario(view, join))
@@ -131,7 +147,8 @@ def main() -> None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
-    app.cleanup_ctx.append(synthetic_worker_lifecycle)
+    if not args.worker_input:
+        app.cleanup_ctx.append(synthetic_worker_lifecycle)
     web.run_app(app, host="127.0.0.1", port=args.port)
 
 

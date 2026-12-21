@@ -2,11 +2,26 @@
 
 import asyncio
 from collections.abc import Callable
+from itertools import count
 from time import time_ns
 
 from aiohttp import WSMsgType, web
+from pydantic import BaseModel
 
+from orbit_edge.cluster.models import Heartbeat, NodeRegistration
+from orbit_edge.cluster.registry import (
+    AuthenticationError,
+    CapacityError,
+    ConflictError,
+)
 from orbit_edge.integration.scheduling_view import CursorExpired, SchedulingView
+from orbit_edge.scheduler.models import Task
+from shared.telemetry import RuntimeTelemetry
+
+
+class WorkerSample(BaseModel):
+    heartbeat: Heartbeat
+    telemetry: RuntimeTelemetry
 
 
 def create_dashboard_app(
@@ -14,8 +29,10 @@ def create_dashboard_app(
     *,
     dashboard_origin: str = "http://127.0.0.1:5173",
     clock_ms: Callable[[], int] = lambda: time_ns() // 1_000_000,
+    allow_worker_input: bool = False,
 ) -> web.Application:
     clients = 0
+    assignment_epochs = count(1)
 
     @web.middleware
     async def local_dashboard(request, handler):
@@ -71,7 +88,63 @@ def create_dashboard_app(
             clients -= 1
         return socket
 
-    app = web.Application(middlewares=[local_dashboard])
+    async def receive_worker_input(request):
+        if request.headers.get("Origin") is not None:
+            raise web.HTTPForbidden()
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise web.HTTPUnauthorized()
+        try:
+            body = await request.json()
+            if request.path == "/v1/nodes/register":
+                registration = NodeRegistration.model_validate(body)
+                result = view.enroll(
+                    registration,
+                    join_token=token,
+                    node_token=request.headers.get("X-Node-Token", ""),
+                )
+                return web.json_response(result)
+            if request.path == "/v1/placement":
+                view.registry.authorize_join(token)
+                task = Task.model_validate(body)
+                now = clock_ms()
+                if not 0 < task.deadline_ms - now <= 30_000:
+                    raise ValueError("placement deadline must be within 30 seconds")
+                decision = view.schedule(
+                    task,
+                    now,
+                    leader_epoch=1,
+                    assignment_epoch=next(assignment_epochs),
+                )
+                return web.json_response(decision.model_dump(mode="json"))
+            command = WorkerSample.model_validate(body)
+            view.ingest_from_worker(
+                command.telemetry,
+                command.heartbeat,
+                node_token=token,
+                now_ms=clock_ms(),
+            )
+            return web.json_response(
+                {
+                    "accepted": True,
+                    "event_id": str(command.telemetry.event_id),
+                    "schema_version": command.telemetry.schema_version,
+                }
+            )
+        except AuthenticationError as error:
+            raise web.HTTPUnauthorized() from error
+        except ConflictError as error:
+            raise web.HTTPConflict(text=str(error)) from error
+        except CapacityError as error:
+            raise web.HTTPServiceUnavailable() from error
+        except ValueError as error:
+            raise web.HTTPBadRequest(text="invalid worker message") from error
+
+    app = web.Application(middlewares=[local_dashboard], client_max_size=32_768)
+    if allow_worker_input:
+        app.router.add_post("/v1/nodes/register", receive_worker_input)
+        app.router.add_post("/v1/telemetry", receive_worker_input)
+        app.router.add_post("/v1/placement", receive_worker_input)
     app.router.add_get("/v1/snapshot", snapshot)
     app.router.add_get("/v1/events/live", stream)
     return app

@@ -3,7 +3,8 @@
 from collections import deque
 from threading import RLock
 
-from orbit_edge.cluster.registry import ClusterRegistry
+from orbit_edge.cluster.models import Heartbeat, NodeRegistration
+from orbit_edge.cluster.registry import ClusterRegistry, ConflictError
 from orbit_edge.scheduler.models import PlacementRequest, Reading, Task, Worker
 from orbit_edge.scheduler.placement import MemoryReservations, place
 from shared.telemetry import RuntimeTelemetry
@@ -95,6 +96,39 @@ class SchedulingView:
             history.append(sample)
             self._refresh(now_ms)
             return True
+
+    def enroll(
+        self, registration: NodeRegistration, *, join_token: str, node_token: str
+    ) -> dict:
+        with self._lock:
+            session = self.registry.register(
+                registration,
+                join_token=join_token,
+                node_token=node_token,
+            )
+            self.reset_worker_session(registration.node_id)
+            return session
+
+    def ingest_from_worker(
+        self,
+        sample: RuntimeTelemetry,
+        heartbeat: Heartbeat,
+        *,
+        node_token: str,
+        now_ms: int,
+    ) -> None:
+        with self._lock:
+            stamp = self._reading(sample).timestamp_ms
+            history = self._samples.get(sample.node_id)
+            if (
+                heartbeat.sequence != sample.sample_seq
+                or not 0 <= now_ms - stamp <= 6_000
+                or (history and stamp <= self._reading(history[-1]).timestamp_ms)
+            ):
+                raise ConflictError("incompatible sequence or stale telemetry")
+            self.registry.heartbeat(sample.node_id, heartbeat, node_token=node_token)
+            self._samples.setdefault(sample.node_id, deque(maxlen=8)).append(sample)
+            self._refresh(now_ms)
 
     def reset_worker_session(self, node_id: str) -> None:
         """Call after the registry accepts a fresh session for a known worker."""
