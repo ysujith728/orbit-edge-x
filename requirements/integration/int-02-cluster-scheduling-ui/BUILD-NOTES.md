@@ -35,4 +35,15 @@ The worker mode reports actual CPU and RAM and measures the built-in synthetic f
 
 Two worker processes reported 1.4% and 1.2% host CPU in the local trial. The Head selected actual-a and subsequently excluded actual-b with `inactive_or_stale_heartbeat` after its single heartbeat aged out. The 47 integration, scheduler, and telemetry tests passed locally. A separate Microsoft Edge run displayed a synthetic worker-b placement and displayed a fresh placement after a local Head restart, using the existing Command Center reconnect behavior.
 
-The fixture generates synthetic worker measurements, pressures and tasks. Worker-input mode uses actual host measurements from one machine. Its HTTP service is loopback-only. Separate laptops, real detector workload and transport acceptance across the LAN remain pending, so this integration stays in review as a draft.
+## Repeatable acceptance
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m orbit_edge.integration.scheduling_acceptance --output acceptance.json
+```
+
+On 21 December 2026, two worker subprocesses reported actual host telemetry. The first maintained six queued synthetic 1024-pixel-square frames while the second had no queue. The Head selected the second worker under pressure. After that process stopped, it was observed offline after 5,657 ms and the next task selected the first worker. The WebSocket activity and fresh HTTP snapshot preserved the decision IDs. A new session restored the second worker to active. The JSON report records topology, observed worker states, acknowledgements and both decisions.
+
+The same worker can run on a second laptop through an existing, approved SSH connection. From the worker laptop, forward a free local port to the Head loopback port using `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18765:127.0.0.1:8765 <head-ssh-alias>`. Keep the dashboard on the Head and run the remote worker with `--head-port 18765`, its own persistent ID, logical endpoint port, and credentials. Check the machines' clocks before the run. Stop the remote worker after observing placement and confirm the Head reports stale membership. Then restart the worker and reconnect the browser. Record both revisions, hardware, the transport topology, event/decision IDs, and the observed timing. Keep credentials out of the evidence.
+
+Physical two-laptop evidence remains open under #15. The verified subprocess and browser tests cover the integration changes for code review.

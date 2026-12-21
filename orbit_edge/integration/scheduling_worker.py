@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+from collections import deque
 from itertools import islice
 from time import perf_counter
 from urllib.request import Request, urlopen
@@ -35,6 +36,20 @@ def main() -> None:
         "--worker-port", type=int, required=True, help="Unique logical worker endpoint"
     )
     parser.add_argument("--samples", type=int, default=5)
+    parser.add_argument(
+        "--fixture-backlog",
+        type=int,
+        choices=range(9),
+        default=0,
+        help="Keep this many synthetic frames queued behind the current frame",
+    )
+    parser.add_argument(
+        "--fixture-size",
+        type=int,
+        choices=(64, 256, 1024),
+        default=64,
+        help="Synthetic square frame width and height",
+    )
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
@@ -63,11 +78,18 @@ def main() -> None:
     )
     rtt = (perf_counter() - start) * 1000
 
+    backlog: deque[bytes] = deque()
+
     def fixture_workload() -> WorkloadMetrics:
+        while len(backlog) <= args.fixture_backlog:
+            backlog.append(
+                synthetic_frame(len(backlog), args.fixture_size, args.fixture_size)
+            )
         start = perf_counter()
-        count_bright_pixels(synthetic_frame(0))
+        count_bright_pixels(backlog.popleft())
+        elapsed_ms = (perf_counter() - start) * 1000
         return WorkloadMetrics(
-            queue_depth=0, inference_ms=(perf_counter() - start) * 1000, rtt_ms=rtt
+            queue_depth=len(backlog), inference_ms=elapsed_ms, rtt_ms=rtt
         )
 
     for sample in islice(

@@ -8,7 +8,7 @@ from time import time_ns
 from aiohttp import WSMsgType, web
 from pydantic import BaseModel
 
-from orbit_edge.cluster.models import Heartbeat, NodeRegistration
+from orbit_edge.cluster.models import Heartbeat, NodeRegistration, SessionRequest
 from orbit_edge.cluster.registry import (
     AuthenticationError,
     CapacityError,
@@ -117,6 +117,14 @@ def create_dashboard_app(
                     assignment_epoch=next(assignment_epochs),
                 )
                 return web.json_response(decision.model_dump(mode="json"))
+            if "node_id" in request.match_info:
+                result = view.drain(
+                    request.match_info["node_id"],
+                    SessionRequest.model_validate(body),
+                    node_token=token,
+                    now_ms=clock_ms(),
+                )
+                return web.json_response(result)
             command = WorkerSample.model_validate(body)
             view.ingest_from_worker(
                 command.telemetry,
@@ -145,6 +153,7 @@ def create_dashboard_app(
         app.router.add_post("/v1/nodes/register", receive_worker_input)
         app.router.add_post("/v1/telemetry", receive_worker_input)
         app.router.add_post("/v1/placement", receive_worker_input)
+        app.router.add_post("/v1/nodes/{node_id}/drain", receive_worker_input)
     app.router.add_get("/v1/snapshot", snapshot)
     app.router.add_get("/v1/events/live", stream)
     return app

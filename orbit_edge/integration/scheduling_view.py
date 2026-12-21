@@ -3,9 +3,15 @@
 from collections import deque
 from threading import RLock
 
-from orbit_edge.cluster.models import Heartbeat, NodeRegistration
+from orbit_edge.cluster.models import Heartbeat, NodeRegistration, SessionRequest
 from orbit_edge.cluster.registry import ClusterRegistry, ConflictError
-from orbit_edge.scheduler.models import PlacementRequest, Reading, Task, Worker
+from orbit_edge.scheduler.models import (
+    Alternative,
+    PlacementRequest,
+    Reading,
+    Task,
+    Worker,
+)
 from orbit_edge.scheduler.placement import MemoryReservations, place
 from shared.telemetry import RuntimeTelemetry
 
@@ -130,6 +136,14 @@ class SchedulingView:
             self._samples.setdefault(sample.node_id, deque(maxlen=8)).append(sample)
             self._refresh(now_ms)
 
+    def drain(
+        self, node_id: str, session: SessionRequest, *, node_token: str, now_ms: int
+    ) -> dict:
+        with self._lock:
+            result = self.registry.drain(node_id, session, node_token=node_token)
+            self._refresh(now_ms)
+            return result
+
     def reset_worker_session(self, node_id: str) -> None:
         """Call after the registry accepts a fresh session for a known worker."""
         with self._lock:
@@ -144,8 +158,20 @@ class SchedulingView:
             missing = []
             for node_id, node in self._nodes.items():
                 history = self._samples.get(node_id)
-                if not history or not history[-1].inference_ms:
-                    missing.append(f"{node_id}: missing telemetry or inference timing")
+                if not node["schedulable"]:
+                    missing.append(
+                        Alternative(
+                            node_id=node_id, reason="inactive_or_stale_heartbeat"
+                        )
+                    )
+                    continue
+                if not history or history[-1].inference_ms is None:
+                    missing.append(
+                        Alternative(
+                            node_id=node_id,
+                            reason="missing_telemetry_or_inference_timing",
+                        )
+                    )
                     continue
                 worker = Worker(
                     node_id=node_id,
@@ -170,9 +196,13 @@ class SchedulingView:
                 assignment_epoch=assignment_epoch,
             )
             decision = place(request, self.reservations)
-            reasons = missing + [
-                f"{entry.node_id}: {entry.reason}" for entry in decision.alternatives
-            ]
+            alternatives = tuple(
+                sorted(
+                    (*decision.alternatives, *missing), key=lambda entry: entry.node_id
+                )
+            )
+            decision = decision.model_copy(update={"alternatives": alternatives})
+            reasons = [f"{entry.node_id}: {entry.reason}" for entry in alternatives]
             activity = {
                 "id": str(decision.decision_id),
                 "node_id": decision.chosen_node,
