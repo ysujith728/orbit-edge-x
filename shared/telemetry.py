@@ -20,3 +20,14 @@ class ResourceTelemetry(ResourceEvent):
     disk_total_bytes: ByteCount | None = None
     disk_free_bytes: ByteCount | None = None
     resource_score: Annotated[float, Field(ge=0, le=1)]
+
+
+class RuntimeTelemetry(ResourceTelemetry):
+    """Periodic telemetry with optional runtime measurements."""
+
+    sample_seq: ByteCount
+    queue_depth: ByteCount | None = None
+    inference_ms: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None = None
+    rtt_ms: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None = None
+    gpu_percent: Percent | None = None
+    battery_percent: Percent | None = None
