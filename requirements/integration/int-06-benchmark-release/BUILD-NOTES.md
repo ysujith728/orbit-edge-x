@@ -62,3 +62,37 @@ Predictive with adaptation shows lower modeled completion latency than static in
 3. Use the same consented clips, model, device count and load for all physical variants. Run a warm-up and three measured 60-second trials per available mode. Save observed latency distributions, throughput, actual interface bytes, quality, and losses.
 4. Use agreed fault windows to remove a worker, test leader loss and no-majority, then restore. Verify worker progress, freshness, fences, replay and UI resnapshot. Record any unavailable conditions.
 5. Review the SOR audit against physical outputs and update the team report and demo. Keep the release issue open until reviewed evidence supports sign-off.
+
+### Measured fixture replay
+
+A separate clean Python 3.11.18 run at revision `0481a5a` passed 96 tests and the starter HTTP demo. It regenerated the 96 modeled trials and ran 24 measured fixture replays of the same four modes with matched inputs at four logical workers. The replay runs actual pixel processing and a real interprocess pipe. It follows the simulated admission and placement trace, so timings cover serial execution and IPC for admitted jobs only.
+
+```sh
+python -m orbit_edge.benchmarks --output benchmark-evidence
+python -m orbit_edge.benchmarks.fixture_replay --output benchmark-evidence
+python -m orbit_edge.benchmarks.plot benchmark-evidence
+```
+
+The replay writes `replay-manifest.json`, `replay-runs.csv`, `replay-tasks.jsonl`, and the plotting command produces `fixture-replay.png`. Each replay shares the fixture job IDs with its placement trace. The receiver echoed the request ID and version before the sample was recorded. Medians below are over three nominal runs per mode.
+
+| Mode | Executed / 120 | Measured execution and IPC p95 (ms) | Raw frame bytes sent through IPC | Exact bright-pixel count |
+| --- | ---: | ---: | ---: | ---: |
+| Central | 79 | 7.660 | 3,883,008 | 100% |
+| Independent | 109 | 6.851 | 0 | 100% |
+| Static | 120 | 7.415 | 4,472,832 | 100% |
+| Predictive + adaptive | 120 | 5.153 | 1,916,928 | 33.3% |
+
+The adaptive mode processed downsampled frames. It ran faster in this fixture and frequently missed a deliberately planted one-pixel feature. That exact-count check measures only the synthetic fixture. Admission counts come from the model. The outage runs suppress admissions to a worker in the trace, so they do not measure recovery from an actual worker or Head outage.
+
+### Release availability
+
+| Gate | Status as checked on 21 December 2026 |
+| --- | --- |
+| C11 | Accepted in [PR #28](https://github.com/ysujith728/orbit-edge-x/pull/28). |
+| INT-01 | [#14](https://github.com/ysujith728/orbit-edge-x/issues/14) open. Required two-laptop camera/transport evidence unavailable. |
+| INT-02 | [PR #29](https://github.com/ysujith728/orbit-edge-x/pull/29) ready for review with real host telemetry and a verified loopback failure/rejoin. Multi-laptop data pending. |
+| INT-03 | [#16](https://github.com/ysujith728/orbit-edge-x/issues/16) open. Integrated tracking and handover evidence unavailable. |
+| INT-04 | [#17](https://github.com/ysujith728/orbit-edge-x/issues/17) open. Real peer offload and fallback evidence unavailable. |
+| INT-05 | [#18](https://github.com/ysujith728/orbit-edge-x/issues/18) open. Physical quorum and recovery evidence unavailable. |
+
+The code, manifests, and report can be reviewed now. Track unavailable evidence and team sign-off in #19 until the integration gates are accepted.

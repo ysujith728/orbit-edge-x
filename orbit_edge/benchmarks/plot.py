@@ -19,6 +19,36 @@ def main() -> None:
     except ImportError:
         parser.error("install matplotlib to generate the PNG plots")
 
+    replay_path = args.directory / "replay-runs.csv"
+    if replay_path.is_file():
+        with replay_path.open(encoding="utf-8", newline="") as data:
+            replay_rows = list(csv.DictReader(data))
+        figure, axes = plt.subplots(1, 2, figsize=(11, 4), layout="constrained")
+        for axis, scenario in zip(axes, SCENARIOS):
+            values = [
+                median(float(row["execution_p95_ms"]) for row in matching)
+                if matching
+                else float("nan")
+                for mode in MODES
+                for matching in [
+                    [
+                        r
+                        for r in replay_rows
+                        if r["mode"] == mode
+                        and r["scenario"] == scenario
+                        and r["execution_p95_ms"]
+                    ]
+                ]
+            ]
+            axis.bar(MODES, values, color=["#425b76", "#5d7290", "#4b83ad", "#238078"])
+            axis.set_title(scenario)
+            axis.set_ylabel("Execution and IPC p95 (ms)")
+            axis.grid(axis="y", alpha=0.25)
+        figure.suptitle(
+            "Measured serial fixture replay on one host · median across runs"
+        )
+        figure.savefig(args.directory / "fixture-replay.png", dpi=180)
+        plt.close(figure)
     with (args.directory / "runs.csv").open(encoding="utf-8", newline="") as data:
         rows = list(csv.DictReader(data))
     sizes = sorted({int(row["workers"]) for row in rows})
