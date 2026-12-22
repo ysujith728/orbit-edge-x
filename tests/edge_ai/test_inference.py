@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from unittest.mock import Mock
+
+import pytest
+
+from shared.detection import Detection, DetectionEvent
+from src.edge_ai.detector import RawDetection
+from src.edge_ai.inference import InferenceRunner
+from src.edge_ai.video_source import Frame
+
+
+def frame(sequence: int = 1, shape: tuple[int, int] = (20, 30)) -> Frame:
+    class Pixels:
+        ndim = 3
+
+        def __init__(self, height: int, width: int) -> None:
+            self.shape = (height, width, 3)
+
+    return Frame(Pixels(*shape), "cam-1", sequence, 1_700_000_000_000)
+
+
+def test_inference_emits_validated_event_and_tracks_changing_resolution() -> None:
+    source = Mock()
+    source.read.side_effect = [frame(), frame(2, (40, 60)), None]
+    detector = Mock()
+    detector.detect.return_value = [
+        RawDetection(
+            label="person", bbox_xyxy=(1, 2, 10, 18), confidence=0.9, class_id=0
+        )
+    ]
+    runner = InferenceRunner("node-a", source, detector)
+
+    first = runner.next_event()
+    second = runner.next_event()
+
+    assert isinstance(first, DetectionEvent)
+    assert first.frame_seq == 1 and first.camera_id == "cam-1"
+    assert first.detections[0].label == "person"
+    assert second is not None and second.frame_seq == 2
+    assert runner.next_event() is None
+    assert runner.last_inference_ms is not None
+    assert runner.last_inference_ms >= 0
+    runner.close()
+    source.close.assert_called_once_with()
+
+
+def test_inference_marks_synthetic_fixture_events() -> None:
+    detector = Mock()
+    detector.detect.return_value = []
+    runner = InferenceRunner("node-a", Mock(), detector, synthetic=True)
+    event = runner.infer_frame(frame())
+    assert event.synthetic is True
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"label": "", "bbox_xyxy": (0, 0, 1, 1), "confidence": 0.5},
+        {"label": "person", "bbox_xyxy": (2, 2, 1, 4), "confidence": 0.5},
+        {"label": "person", "bbox_xyxy": (0, 0, 1, 1), "confidence": 1.1},
+    ],
+)
+def test_detection_contract_rejects_invalid_metadata(
+    payload: dict[str, object],
+) -> None:
+    with pytest.raises(ValueError):
+        Detection.model_validate(payload)
+
+
+def test_event_contract_rejects_unsupported_extra_fields() -> None:
+    with pytest.raises(ValueError):
+        DetectionEvent.model_validate(
+            {
+                "event_id": "e53ea780-64aa-4f6a-a13c-c8d7ed897b5c",
+                "node_id": "node-a",
+                "camera_id": "cam-1",
+                "frame_seq": 1,
+                "captured_at_ms": 1,
+                "detections": [],
+                "schema_version": 1,
+                "unexpected": True,
+            }
+        )
