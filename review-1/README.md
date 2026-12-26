@@ -1,43 +1,47 @@
 # Review 1 package | 6–7 January 2027 (tentative)
 
-Use this page as the report index and presentation checklist. The instructor image lists nine sections. Include each section in the report, presentation and evidence log. Updated 19 December after initial standalone implementation and review.
+Use this page as the report index and presentation checklist **exclusively for Review 1**. The instructor rubric lists nine required sections plus LF Edge architecture exploration. Every section below maps directly to the Review 1 scope (`M01`–`M03`), keeping post–Review 1 milestones (`M04`–`M08`) separate on open PRs.
 
-| # | Expected section | Prepared material | Primary owner | Evidence still required |
+| # | Expected section (Instructor Rubric) | Prepared material | Primary owner | Evidence status / remaining item |
 |---|---|---|---|---|
-| 1 | Problem description and objectives | [Problem and objectives](01-problem.md), [SOR](../requirements/SOR.md) | Sujith | Team agreement and scope defense |
-| 2 | Literature survey and research gap | [Research survey](../research/literature.md) | Bhavith | Each member verifies assigned sources and gap |
-| 3 | Services and performance metrics | [Evaluation protocol](../research/evaluation.md), [SOR](../requirements/SOR.md) | Vignesh | Measurement script or sample output |
-| 4 | Analysis and selection of architecture | [Architecture](../architecture/README.md), [LF Edge](../research/lf-edge.md) | Sujith | Explain alternatives and selected architecture |
-| 5 | Initial development, deployment and maintenance plan | [Deployment](../architecture/deployment.md), [Roadmap](../implementation-plan/roadmap.md) | Harshith | Host inventory, deployment commands, container trial if ready |
-| 6 | Preliminary resource management analysis | [Resource management](../architecture/resource-management.md), [real sampler evidence](../docs/progress/module-1/vignesh.md) | Vignesh | Integrated latency sample and constraints justification |
-| 7 | Proposed testbed architecture | [Testbed block diagram](../architecture/deployment.md#experimental-layout) | Sujith | Device matrix, actual LAN layout and source IDs |
-| 8 | Initial prototyping and experimentation | [Demo and evidence](08-prototype.md) | All | Physical LAN run and local camera/analytics if ready |
-| 9 | Preliminary failure analysis | [Deployment failure analysis](../architecture/deployment.md#failure-analysis) | Harshith | Preliminary failure observation, recovery idea and limits |
+| 1 | Problem description and objectives | [Problem and objectives](01-problem.md), [SOR](../requirements/SOR.md) | Sujith | Prepared; align scope defense across team |
+| 2 | Literature survey and research gap | [Research survey](../research/literature.md) | Bhavith | Prepared; each member verifies assigned citations by Dec 27 |
+| 3 | Identification of services and performance metrics | [Evaluation protocol](../research/evaluation.md), [SOR](../requirements/SOR.md) | Vignesh | Mapped below across all 3 rubric metric tiers; measurement scripts runnable |
+| 4 | Analysis and selection of a suitable edge computing architecture | [Architecture](../architecture/README.md), [LF Edge assessment](../research/lf-edge.md) | Sujith | Includes LF Edge comparison (`EVE-OS`, `EdgeX`, `Open Horizon`, `NanoMQ`) and justification |
+| 5 | Initial development, deployment, and maintenance plan | [Deployment](../architecture/deployment.md), [Roadmap](../implementation-plan/roadmap.md) | Harshith | Covers native Python `venv` (Review 1), Docker/Compose (Phase 3), and K3s applicability (Phase 4); complete `hardware-inventory.md` |
+| 6 | Preliminary resource management analysis | [Resource management](../architecture/resource-management.md), [real sampler evidence](../docs/progress/module-1/vignesh.md) | Vignesh | `CORE-03` real CPU-load measurements & `CORE-07` scheduler merged; integrated LAN latency pending `INT-01` |
+| 7 | Proposed testbed architecture | [Testbed block diagram](../architecture/deployment.md#experimental-layout), [Hardware inventory](hardware-inventory.md) | Sujith | Block diagram ready; fill 4 laptop specs, LAN IPs, and clip/camera sources |
+| 8 | Initial prototyping and experimentation | [Demo and evidence](08-prototype.md) | All | Starter, `CORE-01`, `CORE-03`, `CORE-05`, `CORE-07`, and `src/edge_ai/` verified; `INT-01` two-laptop LAN slice due Jan 4 |
+| 9 | Preliminary failure analysis | [Deployment failure analysis](../architecture/deployment.md#failure-analysis) | Harshith | Failure matrix ready; demonstrate invalid-token rejection (401), heartbeat expiry (`SUSPECT`/`OFFLINE`), and disconnect behavior |
 
-## Review countdown
+## Section 3 Quick Alignment — Three Metric Tiers
 
-- Dec 20: ownership, hardware survey and contract freeze.
-- Dec 24: standalone registry and telemetry fixtures; independent work reviewed.
-- Dec 27: local video processing + transport evidence, literature notes and LF Edge trial plan.
-- Jan 2: tracking, handover, scheduler and outbox fixture evidence.
-- Jan 4: INT-01 physical LAN vertical slice, actual resource measurements and failure observation.
-- Jan 5: freeze slides/report, rehearse and preserve backup logs/recording.
+- **(i) Effectiveness in addressing the problem:** Unavailable-worker detection time, service downtime (control vs. local edge inference), missed deadline ratio, and transmitted metadata bytes vs. raw stream baseline.
+- **(ii) Performance of individual services:** Join latency & heartbeat freshness (`CORE-01`), inference FPS & per-frame p50/p95 latency + precision/recall (`CORE-02`), handover top-1 prediction (`CORE-05`), and forecast MAE / placement decision latency (`CORE-07`).
+- **(iii) Overall system performance:** End-to-end event latency (median & p95), cluster throughput, CPU/RAM/bandwidth utilization, and optional energy consumption (measured watts/joules where hardware exposes sensors, or explicitly labeled CPU-time proxy).
+
+## Review 1 countdown (Updated 26 Dec)
+
+- **Dec 27:** Finalize `CORE-02` contract alignment for `src/edge_ai/`, complete `CORE-04` (HTTP + optional LF Edge `NanoMQ` adapter trial), verify team literature notes, and fill [hardware inventory](hardware-inventory.md).
+- **Jan 2:** Complete `CORE-06` (local tracking) and `CORE-08` (durable outbox/replay) fixtures (`CORE-05` and `CORE-07` already merged).
+- **Jan 3–4:** Execute `INT-01` two-laptop physical LAN vertical slice, record actual LAN resource/latency measurements and preliminary failure observations.
+- **Jan 5:** Freeze slides and 9-section report, rehearse 10–12 minute demo, and archive backup logs/recordings.
+- **Jan 6–7:** Review 1 presentation & live demo.
 
 ## Presentation outline (10–12 minutes, time subject to instructor)
 
-1. Problem, objectives and research gap.
-2. Service list, metrics and architectural decision, followed by L0/L1 and testbed diagram.
-3. Development and deployment approach, LF Edge fit and resource model.
-4. Live prototype: worker generates/captures data, processes at edge, sends event and Head displays receipt. If ready, show registered nodes/real telemetry; show actual output. Distinguish physical and synthetic.
-5. Failure demonstration (invalid token or interrupted connection), measured observations, limitations and next milestones.
+1. Problem description, significance, limitations of existing solutions, and objectives (Section 1).
+2. Literature survey, research gap, identified services, and 3-tier performance metrics (Sections 2–3).
+3. Edge architecture comparison (including LF Edge `Project EVE`, `EdgeX Foundry`, `Open Horizon`, `NanoMQ`), selected hybrid architecture, and deployment/Docker/K3s plan (Sections 4–5).
+4. Preliminary resource management analysis (`CORE-03` + `CORE-07`) and proposed multi-laptop testbed block diagram (Sections 6–7).
+5. Live Review 1 prototype demonstration & preliminary observations (`orbit_edge demo`, `CORE-01`/`CORE-03`/`CORE-05`/`CORE-07`, `src/edge_ai/` local detection, and two-laptop `INT-01` if completed) (Section 8).
+6. Preliminary failure analysis & live failure demo (401 invalid token, heartbeat timeout, network interruption limits) (Section 9).
 
 ## Evidence checklist
 
-- [x] Proposed architecture, requirements, planning, metrics and failure analysis
-- [x] Single-host starter runnable and tested
-- [x] Sujith's standalone cluster, handover and dashboard core PRs reviewed and merged; see [prototype evidence](08-prototype.md)
-- [ ] Verified individual literature notes and citations
-- [ ] Physical-node inventory and remaining members' independent core PR links
-- [ ] Two-laptop proof with logs, annotated capture result if available
-- [ ] Resource and communication measurements, preliminary failure observation
-- [ ] Rehearsed slides/report and backup evidence from known-good run
+- [x] Nine-section Review 1 structure, LF Edge assessment, metrics, and failure matrix prepared
+- [x] Single-host starter, `CORE-01` (registry), `CORE-03` (real `psutil` sampler), `CORE-05` (handover), `CORE-07` (scheduler), and `src/edge_ai/` merged on `main`
+- [ ] Verified individual literature citations (`research/literature.md`)
+- [ ] Physical-node specs filled in [hardware inventory](hardware-inventory.md) and `CORE-02`/`CORE-04`/`CORE-06`/`CORE-08` completed
+- [ ] Two-laptop `INT-01` LAN proof with logs and measured RTT/telemetry
+- [ ] Preliminary failure demonstration output and rehearsed slides/backup logs
