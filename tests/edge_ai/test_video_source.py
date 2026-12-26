@@ -40,6 +40,28 @@ def test_source_reads_frames_and_returns_none_at_end(
     capture.release.assert_called_once_with()
 
 
+def test_source_keeps_each_frames_current_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    capture = Mock()
+    capture.isOpened.return_value = True
+    capture.read.side_effect = [
+        (True, Mock(ndim=3, shape=(12, 16, 3))),
+        (True, Mock(ndim=3, shape=(24, 32, 3))),
+    ]
+    monkeypatch.setattr(
+        "src.edge_ai.video_source._open_capture", Mock(return_value=capture)
+    )
+    source = OpenCVVideoSource("clip.mp4")
+
+    first = source.read()
+    second = source.read()
+
+    assert first is not None and (first.width, first.height) == (16, 12)
+    assert second is not None and (second.width, second.height) == (32, 24)
+    assert (first.sequence, second.sequence) == (1, 2)
+
+
 def test_unavailable_source_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
     capture = Mock()
     capture.isOpened.return_value = False

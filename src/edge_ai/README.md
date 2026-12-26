@@ -2,6 +2,9 @@
 
 The component captures webcam or prerecorded video locally and emits versioned
 detection metadata. Frames and model weights are not included in this repository.
+The inference runner has a configurable, thread-safe frame queue (default
+capacity 8). When full, it drops the oldest queued frame and increments
+`runner.frame_queue.dropped_count`, preserving the order of frames that remain.
 
 ## Setup
 
@@ -46,4 +49,9 @@ finally:
 For a webcam, use `open_webcam(index=0, camera_id="camera-1")`. File sources
 return `None` at end of stream; unavailable devices/files raise
 `VideoSourceUnavailable`. `InferenceRunner.last_inference_ms` is a local
-per-frame observation and is not part of the shared event schema.
+per-frame observation and is not part of the shared event schema. Aggregate
+measurements are available through `runner.performance` (`processed_frames`,
+average and maximum inference milliseconds, and observed FPS). FPS is `None`
+until a positive elapsed interval has been observed. Capture and inference can
+also be driven independently with `capture_next_frame()` and
+`infer_next_frame()`; this lets callers control backpressure at the boundary.
