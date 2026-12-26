@@ -8,9 +8,10 @@
 | Independent edge | Local privacy and low response delay | No collaboration or dynamic resource sharing |
 | Static hierarchy | Global inventory and deterministic placement | Slow response to pressure/partition, fixed controller |
 | Peer-only mesh | Local autonomy | Coordination and ordering complexity as nodes grow |
-| **Hybrid hierarchical edge** | Local inference plus logical Head, directed peer collaboration and replicated control | More protocol and recovery complexity |
+| LF Edge platforms (`EVE-OS` / `EdgeX` / `Open Horizon`) | Production zero-trust OS (`EVE-OS`), ONVIF video microservices (`EdgeX`), autonomous fleet rollout (`Open Horizon`) | Bare-metal OS flashing (`EVE-OS`) or full microservice stacks (`EdgeX`) add setup overhead on mixed Windows/Linux team laptops without built-in predictive cross-camera scheduling |
+| **Hybrid hierarchical edge (+ LF Edge NanoMQ)** | Local inference plus logical Head, directed peer collaboration, replicated control, and lightweight **NanoMQ** event transport | More protocol and recovery complexity |
 
-Use the hybrid design. Keep the worker data plane independent from the Head. Centralize scheduling decisions under a leased leader with persisted assignment epochs. Let selected workers communicate directly for eligible tasks and metadata. Consensus voters are separate logical roles from ordinary worker membership.
+Use the hybrid design, adapting autonomous offline survivability from **EVE-OS**, local video-analytics ingestion from **EdgeX** deployment studies, and **NanoMQ** as the bounded MQTT adapter (`CORE-04`). Keep the worker data plane independent from the Head. Centralize scheduling decisions under a leased leader with persisted assignment epochs. Let selected workers communicate directly for eligible tasks and metadata. Consensus voters are separate logical roles from ordinary worker membership.
 
 ## L0 — Context
 
