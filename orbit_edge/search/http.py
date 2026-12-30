@@ -7,6 +7,8 @@ from urllib.request import Request, urlopen
 
 from pydantic import ValidationError
 
+from orbit_edge.http_body import discard_body, read_body
+
 from .index import SightingIndex
 from .models import SearchQuery, Sighting
 
@@ -24,6 +26,7 @@ def create_search_server(
         timeout = 5
 
         def reply(self, status: int, data: dict) -> None:
+            discard_body(self)
             body = json.dumps(data).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -43,7 +46,7 @@ def create_search_server(
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= MAX_REQUEST:
                     raise ValueError("invalid body size")
-                query = SearchQuery.model_validate_json(self.rfile.read(length))
+                query = SearchQuery.model_validate_json(read_body(self, length))
             except (ValueError, ValidationError):
                 self.reply(400, {"error": "invalid search"})
                 return
