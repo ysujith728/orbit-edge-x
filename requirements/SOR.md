@@ -1,8 +1,8 @@
 # Statement of Requirements
 
-**Version 1.1 · owner: all members · 30 December 2026**
+**Version 1.2 · owner: all members · 30 December 2026**
 
-Version 1.1 adds SOR-18 to SOR-21 and names campus and event safety as the main use case. New to the project? Read the [project guide](../docs/GUIDE.md) first.
+Version 1.2 adds SOR-22 to SOR-25. Version 1.1 added SOR-18 to SOR-21 and named campus and event safety as the main use case. New to the project? Read the [project guide](../docs/GUIDE.md) first.
 
 ## SOR-00 — Objective and scope
 
@@ -40,6 +40,15 @@ Core scope includes dynamic membership, telemetry, scheduling, adaptive local an
 | SOR-19 | Alert when an expected person does not reach the next camera, and say so when it cannot be checked | Left phone 1, never reached phone 2 | Sujith C14 |
 | SOR-20 | Search records on every laptop by object, colour and time without moving video | `red backpack last 10 minutes` | Sujith C15 |
 | SOR-21 | Rehearse a laptop failure with the real scheduler without changing live state | Phone 1 would move to laptop B | Sujith C16 |
+| SOR-22 | Analyse quiet cameras slowly and wake the next camera before a predicted arrival | Phone 2 speeds up 2 seconds early | Sujith C17 |
+| SOR-23 | Keep alerts across restarts, record operator reviews, and report measured results without inventing values | 8 real alerts and 1 false give 89% precision | Sujith C18 |
+
+## Requirements for after Review 1
+
+| ID | Requirement / acceptance evidence | Example | Owner / core |
+|---|---|---|---|
+| SOR-24 | Encrypt laptop connections and allow one laptop to be removed | Laptop C is lost and its key stops working | Sujith C19 |
+| SOR-25 | Suggest route times from completed journeys, applied only by a person | 1 to 8 s becomes 4 to 13 s | Vignesh C20 |
 
 ## Nonfunctional requirements
 
