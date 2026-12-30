@@ -21,6 +21,10 @@ FRESH_MS = 6_000
 FORECAST_MS = 5_000
 COOLDOWN_MS = 10_000
 MEMORY_RESERVE = 256 * 1024**2
+# Starting values to calibrate on the testbed: above this forecast a worker is
+# assumed to slow down, reaching twice its profiled inference time at 100% CPU.
+SATURATION_CPU = 0.8
+HINT_CONFIDENCE = 0.75
 
 
 class ReservationStore(Protocol):
@@ -90,6 +94,23 @@ def _predict(worker: Worker, now_ms: int) -> float:
     return max(0.0, min(1.0, estimate + slope * FORECAST_MS))
 
 
+def _slowdown(predicted_cpu: float) -> float:
+    """Expected inference stretch once a worker is forecast to saturate."""
+    return 1 + max(0.0, predicted_cpu - SATURATION_CPU) / (1 - SATURATION_CPU)
+
+
+def _expects_arrival(request: PlacementRequest, worker: Worker) -> bool:
+    """A tracked object is predicted to reach one of this worker's cameras."""
+    hint = request.hint
+    return (
+        request.mode is Mode.PREDICTIVE
+        and hint is not None
+        and request.now_ms < hint.expires_at_ms
+        and hint.confidence >= HINT_CONFIDENCE
+        and hint.target_camera_id in worker.cameras
+    )
+
+
 def _candidate(request: PlacementRequest, worker: Worker) -> Alternative:
     task, now = request.task, request.now_ms
     sample = worker.history[-1]
@@ -127,25 +148,20 @@ def _candidate(request: PlacementRequest, worker: Worker) -> Alternative:
         transfer_ms = worker.rtt_ms + ceil(
             task.payload_bytes * 1000 / (worker.goodput_bytes_per_s or 1)
         )
+    current_cpu = sample.cpu_pct / 100
+    predicted_cpu = _predict(worker, now)
+    # Keep one slot free on the worker whose camera is about to become busy.
+    hint_applied = _expects_arrival(request, worker)
+    jobs = 1 + sample.queue_depth + (1 if hint_applied else 0)
+    stretch = _slowdown(predicted_cpu) if request.mode is Mode.PREDICTIVE else 1.0
     completion = (
-        (1 + sample.queue_depth) * worker.inference_ms + worker.warmup_ms + transfer_ms
+        ceil(jobs * worker.inference_ms * stretch) + worker.warmup_ms + transfer_ms
     )
     remaining = task.deadline_ms - now
     if completion > remaining:
         return Alternative(node_id=worker.node_id, reason="deadline_infeasible")
-    current_cpu = sample.cpu_pct / 100
-    predicted_cpu = _predict(worker, now)
     memory = task.required_memory_bytes / (
         sample.available_memory_bytes - MEMORY_RESERVE or 1
-    )
-    hint = request.hint
-    hint_applied = (
-        request.mode is Mode.PREDICTIVE
-        and hint is not None
-        and hint.source_track.node_id == task.source_node
-        and now < hint.expires_at_ms
-        and hint.confidence >= 0.75
-        and hint.target_camera_id in worker.cameras
     )
     normalized_completion = completion / remaining
     transfer = transfer_ms / remaining
@@ -155,8 +171,6 @@ def _candidate(request: PlacementRequest, worker: Worker) -> Alternative:
         + 0.15 * memory
         + 0.15 * transfer
     )
-    if hint_applied:
-        score *= 0.95
     return Alternative(
         node_id=worker.node_id,
         reason="eligible",

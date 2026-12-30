@@ -47,10 +47,11 @@ def test_hard_filter_and_no_eligible_worker(change, reason):
     }
 
 
-def test_tie_and_hint_expiry():
+def test_hint_keeps_capacity_free_until_it_expires():
     request = example()
     a, b = request.workers
-    b = a.model_copy(update={"node_id": b.node_id, "cameras": frozenset({"camera-b"})})
+    b = a.model_copy(update={"node_id": b.node_id})
+    a = a.model_copy(update={"cameras": frozenset({"camera-b"})})
     payload = request.model_dump()
     payload["workers"] = (b.model_dump(), a.model_dump())
     payload["hint"] = {
@@ -103,6 +104,47 @@ def test_remote_cooldown_and_minimum_benefit():
         update={"task": task.model_copy(update={"previous_assignment_ms": 9_000})}
     )
     assert place(recent, MemoryReservations()).alternatives[1].reason == "cooldown"
+
+
+def _local(cpu, **changes):
+    """worker-a owns the task; worker-b is an idle peer with the same speed."""
+    request = example()
+    a, b = request.workers
+    readings = tuple(
+        reading.model_copy(update={"cpu_pct": value})
+        for reading, value in zip(a.history, cpu)
+    )
+    idle = tuple(reading.model_copy(update={"cpu_pct": 5}) for reading in b.history)
+    return request.model_copy(
+        update={
+            "task": request.task.model_copy(update={"source_node": "worker-a"}),
+            "workers": (
+                a.model_copy(update={"history": readings}),
+                b.model_copy(update={"history": idle}),
+            ),
+            **changes,
+        }
+    )
+
+
+def test_forecast_overload_moves_work_before_the_queue_grows():
+    result = place(_local((50, 75, 95)), MemoryReservations())
+    assert result.chosen_node == "worker-b"
+    local, _ = result.alternatives
+    assert local.scores.predicted_cpu == 1
+    assert local.scores.completion_ms == 200
+
+
+def test_moderate_forecast_keeps_work_local():
+    result = place(_local((40, 45, 50)), MemoryReservations())
+    assert result.chosen_node == "worker-a"
+    assert result.alternatives[1].reason == "insufficient_benefit"
+
+
+def test_baselines_do_not_use_the_forecast_slowdown():
+    for mode in (Mode.STATIC, Mode.REACTIVE):
+        result = place(_local((50, 75, 95), mode=mode), MemoryReservations())
+        assert result.alternatives[0].scores.completion_ms == 100
 
 
 def test_rejects_unsupported_version():
