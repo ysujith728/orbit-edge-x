@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Delta, type Snapshot } from '../../src/contracts';
 import { fixtureSnapshot } from '../../src/fixture';
 import { monitor, type MonitorState } from '../../src/monitor';
-import { type DashboardSource, type StreamHandlers } from '../../src/source';
+import { type StateSource, type StreamHandlers } from '../../src/source';
 
 const NOW = 100_000;
 const base = () => fixtureSnapshot(2, NOW);
@@ -14,7 +14,7 @@ function sourceHarness() {
   let closes = 0;
   let resolve: ((value: Snapshot) => void) | null = null;
   let delayed = false;
-  const source: DashboardSource = {
+  const source: StateSource = {
     snapshot: async () => delayed ? new Promise<Snapshot>((done) => { resolve = done; }) : snapshot,
     stream: (newHandlers) => {
       handlers = newHandlers;
@@ -89,7 +89,7 @@ describe('stream synchronization', () => {
 
   it('cleans up a synchronously failing stream exactly once', async () => {
     const close = vi.fn();
-    const source: DashboardSource = {
+    const source: StateSource = {
       snapshot: async () => base(),
       stream: (handlers) => {
         handlers.close();
@@ -105,7 +105,7 @@ describe('stream synchronization', () => {
 
   it('does not start a second snapshot when the same stream opens twice', async () => {
     const snapshot = vi.fn(async () => base());
-    const source: DashboardSource = {
+    const source: StateSource = {
       snapshot,
       stream: (handlers) => {
         handlers.open();
