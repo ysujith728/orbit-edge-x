@@ -1,6 +1,6 @@
 import {
-  type Delta, type History, type Report, type SearchAnswer, type Snapshot, type Verdict, type WhatIfAnswer,
-  parseDelta, parseHistory, parseReport, parseSearch, parseSnapshot, parseWhatIf,
+  type Delta, type SearchAnswer, type Snapshot, type WhatIfAnswer,
+  parseDelta, parseSearch, parseSnapshot, parseWhatIf,
 } from './contracts';
 
 export interface StreamHandlers {
@@ -19,12 +19,6 @@ export interface StateSource {
 export interface DashboardSource extends StateSource {
   ask(question: string): Promise<SearchAnswer>;
   whatIf(node: string): Promise<WhatIfAnswer>;
-  history(): Promise<History>;
-  report(): Promise<Report>;
-  /** Address of the same report as a document, or null for sample data. */
-  reportUrl: string | null;
-  review(alertId: string, verdict: Verdict, note: string): Promise<void>;
-  logMissed(note: string): Promise<void>;
 }
 
 export function liveSource(baseUrl: string): DashboardSource {
@@ -33,27 +27,15 @@ export function liveSource(baseUrl: string): DashboardSource {
       base.pathname !== '/' || base.search || base.hash) {
     throw new Error('Enter an HTTP(S) API origin without credentials');
   }
-  async function question(path: string, name?: string, value = ''): Promise<unknown> {
+  async function question(path: string, name: string, value: string): Promise<unknown> {
     const url = new URL(path, base);
-    if (name) url.searchParams.set(name, value);
-    return result(await fetch(url, { credentials: 'include', cache: 'no-store' }));
-  }
-  async function act(path: string, body: object): Promise<void> {
-    await result(await fetch(new URL(path, base), {
-      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    }));
-  }
-  async function result(reply: Response): Promise<unknown> {
+    url.searchParams.set(name, value);
+    const reply = await fetch(url, { credentials: 'include', cache: 'no-store' });
     if (!reply.ok) throw new Error((await reply.text()).slice(0, 200) || `Request failed (${reply.status})`);
     return reply.json();
   }
   return {
     async ask(text) { return parseSearch(await question('/v1/ask', 'q', text)); },
-    async history() { return parseHistory(await question('/v1/history')); },
-    async report() { return parseReport(await question('/v1/report')); },
-    reportUrl: new URL('/v1/report?format=markdown', base).href,
-    async review(id, verdict, note) { await act(`/v1/alerts/${encodeURIComponent(id)}/review`, { verdict, note }); },
-    async logMissed(note) { await act('/v1/alerts/missed', { note }); },
     async whatIf(node) { return parseWhatIf(await question('/v1/what-if', 'node', node)); },
     async snapshot(signal) {
       const reply = await fetch(new URL('/v1/snapshot', base), {
