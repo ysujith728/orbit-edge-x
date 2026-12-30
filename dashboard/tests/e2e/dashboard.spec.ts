@@ -1,93 +1,121 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import { fixtureSnapshot } from '../../src/fixture';
 
-test('fixture overview scales from one to five nodes and shows unavailable GPU', async ({ page }, testInfo) => {
+const open = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:5173', 'Access-Control-Allow-Credentials': 'true' };
+
+test('the watch page says what to do and shows where', async ({ page }, info) => {
   await page.goto('/');
-  await expect(page.getByText('Fixture data', { exact: true })).toBeVisible();
-  await expect(page.getByText('edge-alpha', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Sample data, no real cameras')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Someone did not arrive. Check Service lane.');
+  await expect(page.locator('.area-missing')).toContainText('Service lane');
+  await expect(page.locator('.spot')).toHaveCount(4);
+  await expect(page).toHaveTitle(/^\(1\) ORBIT/);
+  await page.screenshot({ path: info.outputPath('watch.png'), fullPage: true });
+});
+
+test('reviewing an alert clears it and changes the score', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Note').fill('Sat on a bench');
+  await page.getByRole('button', { name: 'Really did not arrive' }).click();
+  await expect(page.locator('.verdict')).toHaveText('Really did not arrive: Sat on a bench');
+  await expect(page.locator('.area-missing')).toHaveCount(0);
+  await expect(page).toHaveTitle(/^ORBIT/);
+  await open(page, 'Results');
+  await expect(page.locator('.results')).toContainText('9 real, 1 false');
+  await page.getByRole('button', { name: 'Record a missed case' }).click();
+  await expect(page.locator('.results')).toContainText('9 caught, 2 missed');
+  await expect(page.locator('.results')).toContainText('not evidence from real cameras');
+});
+
+test('search names a laptop that did not answer', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.locator('.ask-results')).toContainText('red backpack');
+  await expect(page.locator('.ask-results')).toContainText('no answer from edge-charlie');
+});
+
+test('the system page scales from one to five laptops with details and a rehearsal', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'System');
   for (const count of [1, 2, 3, 4, 5]) {
     await page.getByLabel('Worker count').selectOption(String(count));
     await expect(page.locator('.node-card')).toHaveCount(count);
     await expect(page.locator('.camera-card')).toHaveCount(count);
   }
   await page.getByRole('button', { name: /edge-bravo/ }).click();
-  await expect(page.locator('.detail-body h3')).toHaveText('edge-bravo');
-  await expect(page.locator('.detail-body')).toContainText('GPU utilization');
-  await expect(page.locator('.detail-body')).toContainText('Unavailable');
-  await page.screenshot({ path: testInfo.outputPath('desktop-overview.png'), fullPage: true });
+  await expect(page.locator('.details h2')).toHaveText('edge-bravo');
+  await expect(page.locator('.facts')).toContainText('GPUUnavailable');
+  await page.locator('.chart svg').hover();
+  await expect(page.locator('.tip')).toContainText('forecast for 5 s later');
+  await page.getByRole('button', { name: 'What if this laptop fails?' }).click();
+  await expect(page.locator('.what-if')).toContainText('would move to edge-alpha');
   await page.getByRole('button', { name: 'decision', exact: true }).click();
   await expect(page.locator('.timeline-event')).toHaveCount(1);
 });
 
-test('live map shows links, an alert, search and a failure rehearsal', async ({ page }) => {
+test('failures are visible and the page recovers', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.map-lines .line-predicted')).toHaveCount(1);
-  await expect(page.locator('.map-lines .line-live')).toHaveCount(6);
-  await expect(page.locator('.camera-card').filter({ hasText: 'phone-1' })).toContainText('Live, 12 FPS');
-  await expect(page.locator('.alerts')).toContainText('Expected arrival missed');
-  await page.getByRole('button', { name: 'Ask', exact: true }).click();
-  await expect(page.locator('.ask-results')).toContainText('red backpack');
-  await expect(page.locator('.ask-results')).toContainText('no answer from edge-charlie');
-  await page.getByRole('button', { name: 'What if this laptop fails?' }).click();
-  await expect(page.locator('.what-if')).toContainText('phone-1: would move to edge-bravo');
-  await page.getByRole('button', { name: /edge-bravo/ }).click();
-  await expect(page.locator('.what-if [role=status]')).toHaveCount(0);
-});
-
-test('fixture failures expose stale / absent leadership and recover from gaps', async ({ page }) => {
-  await page.goto('/');
+  await open(page, 'System');
   await page.getByLabel('Fixture scenario').selectOption('no-leader');
   await expect(page.locator('.head-node strong')).toHaveText('No active leader');
   await page.getByLabel('Fixture scenario').selectOption('stale');
   await expect(page.locator('.node-card').filter({ hasText: 'stale' })).toHaveCount(1);
-  await page.getByLabel('Fixture scenario').selectOption('gap');
-  await expect(page.getByText(/Event sequence gap/)).toBeVisible({ timeout: 5_000 });
-  await expect(page.locator('.header-status .status')).toHaveText('connected', { timeout: 5_000 });
-  await page.getByLabel('Fixture scenario').selectOption('disconnect');
-  await expect(page.getByText(/Event stream disconnected/)).toBeVisible({ timeout: 5_000 });
-  await expect(page.locator('.header-status .status')).toHaveText('connected', { timeout: 5_000 });
+  for (const [scenario, text] of [['gap', /Event sequence gap/], ['disconnect', /Event stream disconnected/]] as const) {
+    await page.getByLabel('Fixture scenario').selectOption(scenario);
+    await expect(page.getByText(text)).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('.link-state')).toHaveText('connected', { timeout: 5_000 });
+  }
 });
 
-test('mobile layout contains dashboard panels without horizontal scrolling', async ({ page }, testInfo) => {
+test('every page fits a phone, in both themes and at projector size', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByLabel('Worker count').selectOption('5');
-  await expect(page.locator('.node-card')).toHaveCount(5);
-  await expect(page.locator('.timeline')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('mobile-overview.png'), fullPage: true });
+  for (const name of ['Watch', 'System', 'Results']) {
+    await open(page, name);
+    expect(await noSideScroll(page), name).toBe(true);
+  }
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  const before = await theme();
+  await page.getByRole('button', { name: /Use (light|dark) theme/ }).click();
+  expect(await theme()).not.toBe(before);
+  await page.reload();
+  expect(await theme()).not.toBe(before);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: 'Projector size' }).click();
+  expect(await noSideScroll(page)).toBe(true);
 });
 
-test('switch to live mode hides old synthetic snapshot while API is unavailable', async ({ page }) => {
+test('live mode never shows sample data while the Head is away', async ({ page }) => {
   await page.route('**/v1/snapshot', (route) => route.abort());
   await page.goto('/');
-  await expect(page.locator('.node-card')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Live API', exact: true }).click();
-  await expect(page.getByText('Waiting for a snapshot')).toBeVisible();
-  await expect(page.locator('.node-card')).toHaveCount(0);
-  await expect(page.getByText('Fixture data', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.spot')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  await expect(page.getByText('Waiting for the Head')).toBeVisible();
+  await expect(page.locator('.spot')).toHaveCount(0);
+  await expect(page.getByText('Sample data, no real cameras')).toHaveCount(0);
 });
 
-test('live adapter consumes an independent mocked snapshot and ordered stream', async ({ page }) => {
+test('live updates arrive in order and a review is sent to the Head', async ({ page }) => {
   const snapshot = fixtureSnapshot(2, Date.now());
   let stream: WebSocketRoute | undefined;
-  await page.route('**/v1/snapshot', (route) => route.fulfill({
-    json: snapshot,
-    headers: {
-      'Access-Control-Allow-Origin': 'http://127.0.0.1:5173',
-      'Access-Control-Allow-Credentials': 'true',
-    },
-  }));
+  let sent: unknown;
+  await page.route('**/v1/snapshot', (route) => route.fulfill({ json: snapshot, headers: cors }));
+  await page.route('**/v1/alerts/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': 'Content-Type' } });
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: {}, headers: cors });
+  });
   await page.routeWebSocket('**/v1/events/live', (socket) => { stream = socket; });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Live API', exact: true }).click();
-  await expect(page.locator('.node-card')).toHaveCount(2);
-  await expect(page.locator('.header-status .mode-pill')).toHaveText('Live API');
-  expect(stream).toBeDefined();
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  await expect(page.locator('.spot')).toHaveCount(2);
+  await page.getByRole('button', { name: 'False alarm' }).click();
+  await expect.poll(() => sent).toEqual({ verdict: 'false_alarm', note: '' });
   stream!.send(JSON.stringify({
-    schema_version: 1, sequence: snapshot.sequence + 1, timestamp_ms: Date.now(),
-    kind: 'node_remove', node_id: 'edge-bravo',
+    schema_version: 1, sequence: snapshot.sequence + 1, timestamp_ms: Date.now(), kind: 'node_remove', node_id: 'edge-bravo',
   }));
-  await expect(page.locator('.node-card')).toHaveCount(1);
-  await expect(page.locator('.camera-card')).toHaveCount(1);
+  await expect(page.locator('.spot')).toHaveCount(1);
 });

@@ -1,7 +1,13 @@
-# INT-05 — Design and interfaces
+# INT-05 — Design
 
-Integrate C08 + C12 + C01 + C09 + INT-04. Use the [shared contracts](../../../architecture/contracts.md) and preserve component ownership.
+Location: `orbit_edge/live/` with CORE-12 and INT-04.
 
-Integrate durable events, authority store, membership and UI; demonstrate controlled worker/head outage, safe degraded operation, resnapshot. Harshith reviews epoch semantics.
+| Boundary | Design |
+|---|---|
+| Input | The full system on three laptops and two phones |
+| Output | A recovery table with measured times |
+| Shared types | [Communication contracts](../../../architecture/contracts.md) |
 
-Require component commit references and a reproducible test environment. Run fixture and physical/network modes separately where applicable.
+Keep the decision logic free of network and clock calls, so that tests can supply both. The live system connects it afterwards.
+
+[PRD](PRD.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)

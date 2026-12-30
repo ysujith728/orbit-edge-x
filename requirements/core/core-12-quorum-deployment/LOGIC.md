@@ -1,6 +1,7 @@
 # CORE-12 — Processing logic
 
-1. Validate three-voter sandbox/etcd test cluster, fake worker and assignment fixtures. Reject malformed or unsupported versions without corrupting existing state.
-2. Use existing consensus implementation, validate lease with atomic compare-and-swap; persist assignment with revision-based fence. Reject stale epoch at worker and stop new global assignments without quorum. Provide Compose for compatible services, native camera setup and bounded fault controls.
-3. Produce leader lease, epoch, persisted authoritative assignments, deploy/health scripts with identity, timing and clear status as applicable.
-4. Record component observations and errors for downstream acceptance. Return explicit unavailable/rejected outcomes for applicable failures.
+1. Each candidate tries to take the lease with one atomic operation.
+2. The winner raises the term number, loads saved alerts and starts serving.
+3. It renews the lease. If renewal fails it stops acting as Head **before** the lease ends.
+4. Workers try their Head addresses and accept only the highest term number they have seen.
+5. With fewer than two voters no Head is chosen. Laptops keep analysing and saving.

@@ -1,7 +1,13 @@
-# INT-06 — Design and interfaces
+# INT-06 — Design
 
-Integrate INT-01 through INT-05 + C11. Use the [shared contracts](../../../architecture/contracts.md) and preserve component ownership.
+Location: `orbit_edge/benchmarks/`.
 
-Instrument central, independent, static and predictive modes; repeat trials, analyze distribution and trade-offs, gather all member evidence. Bundle manifests, plots and demo sequence.
+| Boundary | Design |
+|---|---|
+| Input | Consented clips, labels and the finished system |
+| Output | Result files, charts, the final report and a tagged release |
+| Shared types | [Communication contracts](../../../architecture/contracts.md) |
 
-Require component commit references and a reproducible test environment. Run fixture and physical/network modes separately where applicable.
+Keep the decision logic free of network and clock calls, so that tests can supply both. The live system connects it afterwards.
+
+[PRD](PRD.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)

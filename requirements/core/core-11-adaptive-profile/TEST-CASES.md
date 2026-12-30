@@ -1,9 +1,11 @@
 # CORE-11 — Acceptance cases
 
-| Case | Procedure and expected evidence |
-|---|---|
-| C11-T01 | Feed fixture (Fixture resource pressure, latency/queue and calibrated profile table); verify profilepolicy, reasons and metrics run record matches the expected contract. |
-| C11-T02 | Test overload transition, lower bound, stable workload (no thrash), recovery, invalid profile table, missing telemetry; compare fixture decisions and later actual quality. |
-| C11-T03 | Run the component without peer implementation; include invocation, fixture and observed result. |
+| Case | Situation | Expected result |
+|---|---|---|
+| C11-T01 | CPU jumps for one reading | No change |
+| C11-T02 | Overload continues | One step down, with a reason on the System page |
+| C11-T03 | A camera is waiting for an arrival | Its quality is never lowered |
+| C11-T04 | Load goes up and down around the limit | No more than one change in 10 seconds |
+| C11-T05 | Same clip at fixed and adaptive quality | Delay, CPU and recall reported together, even if the result is worse |
 
-Record run date, code commit, environment and passing/failing outcomes in [BUILD-NOTES](BUILD-NOTES.md). Integration evidence is tracked separately.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).

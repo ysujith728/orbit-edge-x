@@ -1,5 +1,6 @@
 """Filter, rank and atomically reserve capacity for one bounded placement."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from math import ceil
@@ -12,6 +13,7 @@ from orbit_edge.scheduler.models import (
     Mode,
     PlacementDecision,
     PlacementRequest,
+    Reading,
     ScoreComponents,
     Task,
     Worker,
@@ -80,12 +82,15 @@ def _fresh(now_ms: int, sampled_at_ms: int) -> bool:
     return 0 <= now_ms - sampled_at_ms <= FRESH_MS
 
 
-def _predict(worker: Worker, now_ms: int) -> float:
+def forecast_cpu(history: Sequence[Reading], now_ms: int) -> float | None:
+    """CPU fraction expected in five seconds, or None without a fresh sample."""
     samples = [
         (sample.timestamp_ms, sample.cpu_pct / 100)
-        for sample in worker.history
+        for sample in history
         if sample.cpu_pct is not None and _fresh(now_ms, sample.timestamp_ms)
     ]
+    if not samples:
+        return None
     estimate = samples[0][1]
     slope = 0.0
     for (previous_ms, previous), (at_ms, value) in pairwise(samples):
@@ -149,7 +154,7 @@ def _candidate(request: PlacementRequest, worker: Worker) -> Alternative:
             task.payload_bytes * 1000 / (worker.goodput_bytes_per_s or 1)
         )
     current_cpu = sample.cpu_pct / 100
-    predicted_cpu = _predict(worker, now)
+    predicted_cpu = forecast_cpu(worker.history, now)
     # Keep one slot free on the worker whose camera is about to become busy.
     hint_applied = _expects_arrival(request, worker)
     jobs = 1 + sample.queue_depth + (1 if hint_applied else 0)

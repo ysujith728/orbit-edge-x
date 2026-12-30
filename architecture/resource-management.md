@@ -4,7 +4,7 @@
 
 Each laptop has limited CPU, memory and network. Every 2 seconds it reports how busy it is. For each task the scheduler removes laptops that cannot do the work, estimates when each remaining laptop would finish, and picks the best.
 
-**Example.** Laptop A is at 50%, then 75%, then 95% CPU, so its forecast is 100%. Its 100 ms task is expected to take 200 ms. Laptop B is idle and would take 105 ms including the network. The work goes to B, and the dashboard can show why.
+**Example.** Laptop A is at 50%, then 75%, then 95% CPU, so its forecast is 100%. A single jump is ignored, because it is usually noise. Its 100 ms task is expected to take 200 ms. Laptop B is idle and would take 105 ms including the network. The work goes to B, and the dashboard can show why.
 
 | Resource | How we manage it |
 |---|---|
@@ -12,8 +12,22 @@ Each laptop has limited CPU, memory and network. Every 2 seconds it reports how 
 | Memory | 256 MB always kept free on each laptop |
 | Storage | Outbox limited to 10,000 records or 50 MiB. Search records limited to 10,000 rows or 24 hours |
 | Network | Only metadata is sent. Transfer time is part of the placement estimate |
+| Energy | Quiet cameras are analysed less often and wake for a predicted arrival (CORE-17) |
 | Service placement | The scheduler scores each laptop and gives a reason for each refusal |
 | Task scheduling | Static, reactive and predictive methods are available for comparison |
+
+**Honest limit.** On real readings this forecast was less accurate than assuming no change ([experiment 7](../review-1/08-prototype.md#experiment-7-is-the-cpu-forecast-any-good)). It stays in use because it only matters above 80% CPU, and it must be proven or replaced after Review 1.
+
+## Saving power without missing people
+
+Looking at an empty corridor 5 times a second wastes power. CORE-17 slows quiet cameras and uses the handover prediction to speed up the right one in time.
+
+| Measured on one laptop, YOLO11n, quiet still picture, 10 s | Pictures | CPU time |
+|---|---|---|
+| Fixed, 5 per second | 48 and 48 | 60.0 s and 58.9 s |
+| Paced, 1 per second when quiet | 9 and 11 | 19.0 s and 16.0 s |
+
+CPU time is used here as an estimate of energy, not a power measurement. The default quiet rate is 2 per second, which saves less. A busy camera saves nothing.
 
 ## Capacity model
 

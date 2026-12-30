@@ -5,15 +5,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from src.edge_ai.detector import RawDetection
-from src.edge_ai.phone_stream import PhoneStreamSource, StreamStats
-from src.edge_ai.video_source import Frame, VideoSource, open_video, open_webcam
+from src.edge_ai.phone_stream import (
+    ClipSource,
+    PhoneStreamSource,
+    StreamStats,
+    WebcamSource,
+)
+from src.edge_ai.video_source import Frame, VideoSource
 
 WIDTH, HEIGHT = 160, 120
 BLOCK_W, BLOCK_H = 20, 60
 
 
 class PolledSource:
-    """Give webcams and clips the same non-blocking statistics as phone streams."""
+    """Give a generated source the same statistics as a real camera."""
 
     def __init__(self, source: VideoSource, camera_id: str) -> None:
         self._source = source
@@ -106,5 +111,5 @@ def open_camera(camera_id: str, target: str):
         return PhoneStreamSource(target, camera_id), "network"
     if target.startswith("webcam:"):
         index = int(target.removeprefix("webcam:"))
-        return PolledSource(open_webcam(index, camera_id), camera_id), "device"
-    return PolledSource(open_video(target, camera_id), camera_id), "file"
+        return WebcamSource(index, camera_id), "device"
+    return ClipSource(target, camera_id), "file"

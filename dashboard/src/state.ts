@@ -60,6 +60,9 @@ export function applyDelta(snapshot: Snapshot, event: Delta): Snapshot {
     case 'links':
       next.links = event.links;
       break;
+    case 'camera_health':
+      next.camera_health = event.cameras;
+      break;
     case 'alert':
       // The same alert ID changes state, for example from missing to late arrival.
       next.alerts = recentAlerts([...snapshot.alerts.filter((entry) => entry.id !== event.alert.id), event.alert]);

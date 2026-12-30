@@ -1,7 +1,11 @@
-# INT-06 — Acceptance checks
+# INT-06 — Acceptance cases
 
-Complete measured comparison or document unavailable run with cause; rerun clean setup; check every SOR and prepare final evidence and limitations.
+| Case | Situation | Expected result |
+|---|---|---|
+| I06-T01 | Four setups, 3 runs each | Complete table, or a stated reason for each gap |
+| I06-T02 | Each part switched off | Its real contribution is shown, even if small |
+| I06-T03 | 1, 2, 3 and 4 laptops | Scaling chart |
+| I06-T04 | Clean laptop | Demo runs from the release notes alone |
+| I06-T05 | Every SOR | Linked to evidence or marked as not met |
 
-- Confirm both sides process the same correlation IDs and compatible contract version.
-- Record actual output and failed cases; no simulated event is reported as physical hardware proof.
-- File cross-component regressions against the relevant owner and rerun the gate after fixes.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).

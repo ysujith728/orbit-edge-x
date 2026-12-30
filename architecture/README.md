@@ -20,10 +20,13 @@ flowchart LR
         R[Members C01] --> S[Scheduler C07] --> W[What-if C16]
         HO[Next camera C05] --> M[Missing arrival C14]
         HO --> S
+        HO --> WK[Wake next camera C17]
+        M --> LOG[Alert log and score C18]
     end
+    WK -.->|wake up| WB
     OA -->|text records| HEAD
     OB -->|text records| HEAD
-    HEAD --> UI[Live map C09]
+    HEAD --> UI[Control room C09]
 ```
 
 The Head is fixed for Review 1. The diagrams below show the full target design, including the parts planned later: election (C12), matching people across cameras (C10) and peer execution of camera work (INT-04).

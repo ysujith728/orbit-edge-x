@@ -30,12 +30,17 @@ These are version 1 additions. Older dashboards and Heads ignore fields they do 
 | Arrival | arrival_id (same as hint_id), label, source and target camera, status, left_at_ms, expected_at_ms, deadline_ms | C14 → C09 |
 | SearchQuery / Sighting | labels, colour, since_ms, until_ms, limit / node, camera, track, label, colour, first and last seen | C15 Head ↔ worker |
 | WhatIfReport | failed_node, verdict, cameras with moves_to and reason, `simulated: true` | C16 → C09 |
-| Snapshot additions | `head` (fixed or elected), `links` (stream, control, predicted), `alerts` | Head → C09 |
+| Snapshot additions | `head` (fixed or elected), `links` (stream, control, predicted), `alerts` with `hidden_area` and `review`, `site`, `camera_health` | Head → C09 |
+| Wake list | camera_id, until_ms in Head time | C17 Head → worker |
+| Review | verdict (real, false_alarm, unclear), note up to 200 characters | C09 → C18 |
+| Report | totals, delay, early wake time, arrivals, score, laptops, cameras, `synthetic` | C18 → C09 and files |
 
 | Route | Who may call it |
 |---|---|
-| `POST /v1/nodes/register`, `/v1/telemetry`, `/v1/tracks`, `/v1/streams` | Workers with a token. From the LAN only when the Head runs with `--lan` |
+| `POST /v1/nodes/register`, `/v1/telemetry`, `/v1/tracks`, `/v1/streams`, `/v1/wake` | Workers with a token. From the LAN only when the Head runs with `--lan` |
 | `GET /v1/snapshot`, `/v1/events/live`, `/v1/ask`, `/v1/what-if` | The dashboard on the Head's own computer |
+| `GET /v1/history`, `/v1/report`, `POST /v1/alerts/{id}/review`, `POST /v1/alerts/missed` | The dashboard on the Head's own computer. Only JSON from its own page is accepted |
+| `GET /v1/health` | Any laptop, for the pre-run check |
 | `POST /v1/search` on each worker | The Head, with the join token |
 
 Registration and telemetry replies include `head_time_ms`. Workers use it to report in Head time, so laptop clocks need not match.

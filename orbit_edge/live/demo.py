@@ -7,15 +7,18 @@ asks the cameras a question and rehearses losing a laptop.
 
 import tempfile
 import time
+import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from secrets import token_urlsafe
 
 from orbit_edge.arrival import ArrivalMonitor
 from orbit_edge.handover.models import Topology
+from orbit_edge.pacing import PaceConfig
 from orbit_edge.search.http import http_fetch
 
-from .head import BackgroundHead, now_ms
+from .head import DASHBOARD, BackgroundHead, now_ms
+from .site import Site
 from .sources import BlockDetector, PolledSource, SyntheticWalkSource, Walk
 from .worker import EdgeWorker
 
@@ -30,6 +33,20 @@ def demo_topology() -> Topology:
     }]})
 
 
+def demo_site() -> Site:
+    return Site.model_validate({
+        "name": "Demo building",
+        "cameras": [
+            {"camera_id": "phone-1", "name": "Ground floor", "x": 8, "y": 86},
+            {"camera_id": "phone-2", "name": "First floor", "x": 90, "y": 12},
+        ],
+        "hidden_areas": [{
+            "source_camera_id": "phone-1", "target_camera_id": "phone-2",
+            "name": "Main stairs",
+        }],
+    })
+
+
 def wait_for(check: Callable[[], bool], timeout_s: float) -> bool:
     end = time.monotonic() + timeout_s
     while time.monotonic() < end:
@@ -39,20 +56,29 @@ def wait_for(check: Callable[[], bool], timeout_s: float) -> bool:
     return False
 
 
-def synthetic_worker(node_id, camera_id, walks, *, start, head_url, join_token, data_dir):
+def synthetic_worker(
+    node_id, camera_id, walks, *, start, head_url, join_token, data_dir, pace=None
+):
     source = PolledSource(SyntheticWalkSource(camera_id, walks, start=start), camera_id)
     return EdgeWorker(
         node_id=node_id, head_url=head_url, join_token=join_token,
         node_token=token_urlsafe(24), cameras={camera_id: (source, "synthetic")},
         detector=BlockDetector(), model="block-fixture", data_dir=data_dir,
-        max_fps=8, synthetic=True,
+        pace=pace or PaceConfig(idle_fps=3, active_fps=8, hold_ms=1_500), synthetic=True,
     )
 
 
-def run_demo(*, port: int = 0, hold: bool = False, say: Callable[[str], None] = print) -> dict:
+def run_demo(
+    *,
+    port: int = 0,
+    hold: bool = False,
+    open_browser: bool = False,
+    say: Callable[[str], None] = print,
+) -> dict:
     token = token_urlsafe(24)
     head = BackgroundHead(
-        demo_topology(), token, port=port, arrivals=ArrivalMonitor(grace_ms=1_000)
+        demo_topology(), token, port=port, site=demo_site(),
+        arrivals=ArrivalMonitor(grace_ms=1_000),
     )
     url = head.start()
     view = head.view
@@ -96,10 +122,18 @@ def run_demo(*, port: int = 0, hold: bool = False, say: Callable[[str], None] = 
                 "search": answer.model_dump(mode="json"),
                 "what_if": report.model_dump(mode="json"),
                 "links": snapshot["links"],
+                "report": view.report(now_ms()),
                 "workers": [worker.status() for worker in workers],
             }
             if hold:
-                say("Dashboard: choose Live API in the browser. Press Ctrl+C to stop.")
+                if DASHBOARD.is_dir():
+                    say(f"Dashboard: open {url} in a browser on this computer.")
+                    if open_browser:
+                        webbrowser.open(url)
+                else:
+                    say("Dashboard: run npm ci and npm run build in the dashboard folder,")
+                    say("then start this demo again.")
+                say("The story repeats every 16 seconds. Press Ctrl+C to stop.")
                 try:
                     while True:
                         time.sleep(1)

@@ -1,9 +1,11 @@
 # CORE-12 — Acceptance cases
 
-| Case | Procedure and expected evidence |
-|---|---|
-| C12-T01 | Feed fixture (Three-voter sandbox/etcd test cluster, fake worker and assignment fixtures); verify leader lease, epoch, persisted authoritative assignments, deploy/health scripts matches the expected contract. |
-| C12-T02 | Test majority failover, minority partition, stale former Head, concurrent assignment, restart persistence, failed lease and restoration. Label local simulated voters separately from physical devices. |
-| C12-T03 | Run the component without peer implementation; include invocation, fixture and observed result. |
+| Case | Situation | Expected result |
+|---|---|---|
+| C12-T01 | Stop the Head laptop | New Head within 15 s, 5 trials, time recorded |
+| C12-T02 | The old Head returns | Its commands are refused and it becomes a candidate |
+| C12-T03 | Only one voter is left | No Head, analysis continues, no records lost |
+| C12-T04 | Two candidates start together | Exactly one Head |
+| C12-T05 | Restart all laptops | Alerts and reviews are still there |
 
-Record run date, code commit, environment and passing/failing outcomes in [BUILD-NOTES](BUILD-NOTES.md). Integration evidence is tracked separately.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).

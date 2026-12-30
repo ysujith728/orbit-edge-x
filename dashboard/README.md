@@ -1,12 +1,25 @@
 # CORE-09 — Command Center
 
-Standalone React and TypeScript operations console for ORBIT-EDGE X. It starts in explicitly labeled fixture mode and displays a dynamic membership topology, logical Head, resource metrics, camera inventory and decision/recovery timeline. Choose one to five nodes or simulate stale data, no active leader, a missing event sequence and a disconnected stream. Select a worker to inspect its details.
+The control room for ORBIT-EDGE X, built with React and TypeScript.
 
-Requires Node 22.12+ (CI uses Node 24).
+| Page | Purpose |
+|---|---|
+| Watch | What to do now, the site map, alerts and questions |
+| System | Connections, laptop load with a forecast, and what happened |
+| Results | How reliable the alerts are, delays, and a report to download |
+
+## Use it with the Head
 
 ```sh
-cd dashboard
 npm ci
+npm run build
+```
+
+The Head serves the built page at http://127.0.0.1:8765. It opens with live data.
+
+## Work on it
+
+```sh
 npm run dev
 npm test
 npm run build
@@ -14,10 +27,15 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-## Integration contract
+Open http://127.0.0.1:5173. It starts with **sample data**, clearly labelled. The bar at the bottom switches between sample and live data, and can simulate a silent laptop, a missing update or a lost connection.
 
-Live API mode connects to GET /v1/snapshot and WebSocket /v1/events/live using an HTTP(S) API origin and browser session credentials. The dashboard expects the combined version-one snapshot (schema_version, sequence, timestamp_ms, leader_id, nodes, cameras and activity). The typed structures and runtime validators are in `src/contracts.ts`. Node telemetry is optional with null for unavailable readings. The combined snapshot adapter, authentication and event stream will be supplied by INT-02 / INT-05. The standalone CORE-01 and Review 1 endpoints do not yet provide that combined wire format.
+## How data arrives
 
-The stream opens before fetching a snapshot. Events buffer while the request completes and are applied in order after the snapshot. Duplicates are ignored, a sequence gap or invalid/failed stream triggers reconnection and a fresh snapshot, and older or equal-timestamp telemetry never replaces a newer accepted sample. Removed nodes and cameras leave the displayed inventory, and the activity timeline retains the latest 100 timestamped entries. Disconnects retain the last known snapshot with visible connection state and timestamps; mode changes clear the previous data immediately. Active nodes with a six-second-old heartbeat or timestamps more than two seconds ahead of the viewer clock appear stale. Clock alignment and physical topology validation remain integration tests. No media or raw camera preview is invented: camera cards show inventory only.
+The page opens a WebSocket, loads one full snapshot, then applies numbered changes in order. A gap in the numbers causes a fresh snapshot. The formats are checked in `src/contracts.ts` and described in the [shared contracts](../architecture/contracts.md). Fields that an older Head does not send are treated as missing, and a missing measurement is shown as "Unavailable", never as zero.
 
-Fixture measurements and activity labels are synthetic. Real LAN and browser-to-Head verification, live preview policy, mutations, Chaos Lab and benchmarking are integration work.
+## Design rules
+
+- Teal is working or measured, violet is predicted, red needs a check and amber is uncertain. Words always accompany the colour.
+- The two chart colours passed a colour-blindness check in both themes. Check again before changing them.
+- Labels use names that people know, from the `site` section of the layout file.
+- Every page must fit a 390 pixel wide phone.
