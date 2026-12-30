@@ -1,69 +1,106 @@
-# Initial prototyping and experimentation (Review 1)
+# 8. Initial prototype and experiments
 
-This document summarizes **Review 1 (`M01`–`M03`) prototyping and preliminary experimental observations** on `main`, matching Section 8 of the instructor rubric.
+Every result says whether its input was real or generated. Nothing here is a claim about accuracy on real scenes.
 
-## 1. Verified starter observation — Single-Host HTTP Prototype
+## What the rubric asks and where it is shown
 
-Execution on a single Windows development host using synthetic grayscale frames, deterministic threshold detection, and real loopback HTTP (`python -m orbit_edge demo`):
+| Requirement | What we show |
+|---|---|
+| (i) Programs representing the application | `python -m orbit_edge.live demo` runs a Head and two laptops |
+| (ii) Getting data from relevant sources | Phone streams, webcams, video files and a generated scene |
+| (iii) Sending data to an edge device | Phone video to the laptop, then text records to the Head |
+| (iv) Processing functions | Detection, tracking, next-camera prediction, missing arrival, search |
+| (v) Demonstration and observations | Live dashboard and the experiments below |
 
-```json
-{
-  "mode": "single-host HTTP; synthetic input",
-  "source": "synthetic grayscale pixels; threshold baseline",
-  "node": "fixture-worker",
-  "frames": 20,
-  "metadata_payload_bytes": 4590,
-  "raw_pixel_bytes": 61440,
-  "mean_processing_ms": 0.135,
-  "mean_http_round_trip_ms": 2.921,
-  "head_retained_events": 20
-}
-```
+![Dashed line showing a person expected at phone 2](../docs/images/expected-arrival.png)
 
-- **Bandwidth observation (preliminary):** For the 20-frame synthetic workload, emitted metadata JSON (`4,590 B`) was **~7.47%** of raw grayscale pixel payload (`61,440 B`). These are single-host loopback observations; physical LAN packet overhead and real video codec rates remain to be measured in `INT-01`.
-- **Starter verification:** 3 `unittest` checks verify deterministic moving-square detection, envelope schema validation, authenticated HTTP ingestion, duplicate handling, and rejection of unauthorized (`401`) or conflicting requests.
+*Captured from the running demo with generated pictures.*
 
-## 2. Resource monitoring evidence (`CORE-03`)
+## Test computer
 
-Vignesh's [Module 1.3 evidence](../docs/progress/module-1/vignesh.md) (`PR #27`, `src/resource_management/`) measured a controlled physical Windows laptop CPU-load experiment (Intel Core i7-12700H, 20 logical cores, 8 bounded CPU load processes):
+Windows 11, Intel Core i7-1355U, 15.7 GB memory, Python 3.13.2, no GPU used. Date: 30 December 2026. All experiments below ran on this **one** computer unless stated.
 
-| Phase | Median CPU % | Median RAM % | Median Headroom Score |
+## Experiment 1. The complete story
+
+Input: generated pictures. Network: real local HTTP.
+
+A red shape walks from phone 1 to phone 2. A blue shape leaves phone 1 and never arrives.
+
+| Check | Result |
+|---|---|
+| Red arrival recognised | Yes, 1 arrival and no alert |
+| Blue raises an alert | Yes, 1 missing alert |
+| "blue person last 5 minutes" | 1 correct sighting, 180 bytes returned |
+| "What if laptop A fails?" | Phone 1 would move to laptop B |
+
+## Experiment 2. The Head stops for 35 seconds
+
+Input: generated pictures.
+
+| Measurement | Result |
+|---|---|
+| Pictures still analysed during the outage | 263 |
+| Records waiting when the Head returned | 211 |
+| Records dropped | 0 |
+| Time to reconnect | 2.5 s |
+| Time to clear the backlog | 5.3 s |
+
+**Observation.** Edge autonomy works: analysis never depended on the Head.
+
+## Experiment 3. Real object detection
+
+Input: two still photographs sent as 30 FPS video streams. Model: YOLO11n on the CPU.
+
+| Measurement | Result |
+|---|---|
+| Objects found | 1 bus and 6 people, matching the photographs |
+| Time per picture, two streams | About 220 to 260 ms |
+| Pictures skipped to stay live | 266 of 291 per stream |
+| Answer to "people" | 6 records, 1,089 bytes |
+
+**Observation.** Detection is the slowest step, so skipping to the newest picture is necessary. This experiment also exposed a fault: skipped pictures were treated as lost tracks and one person was stored twice. We fixed it and added a test.
+
+## Experiment 4. HTTP compared with NanoMQ (LF Edge)
+
+Input: 1,000 identical generated records, 3 trials each, order alternated. NanoMQ 0.25.7 in Docker.
+
+| Transport | Delivered | Median acknowledgement | 95th percentile |
 |---|---|---|---|
-| Idle baseline | 5.4% | 76.9% | 0.660 |
-| Loaded (8 processes) | 26.8% | 77.2% | 0.530 |
+| HTTP | 3,000 of 3,000 | 13.2 to 14.7 ms | 22.9 to 24.2 ms |
+| NanoMQ, QoS 1 | 3,000 of 3,000 | 0.8 to 0.9 ms | 1.6 to 1.9 ms |
 
-This demonstrates real host telemetry collection (`psutil`) and dynamic headroom scoring under CPU pressure.
+**Observation.** NanoMQ was much faster here, mainly a comparison of our two adapters: MQTT keeps one connection open, while our HTTP client opens a new one for each record. Network and broker failure trials are pending.
 
-## 3. Verified Review 1 core modules on `main`
+## Experiment 5. Scheduling with a forecast
 
-| Core | Scope | Reproduce on `main` | Verified observation |
-|---|---|---|---|
-| [CORE-01](../requirements/core/core-01-cluster-membership/BUILD-NOTES.md) | Authenticated cluster registration & heartbeat lifecycle | `python -m pytest -q tests/cluster` · `python -m orbit_edge.cluster demo` | [PR #20 merged](https://github.com/ysujith728/orbit-edge-x/pull/20); 21 tests pass covering active, suspected, and offline node states plus loopback HTTP lifecycle checks |
-| [CORE-02](../requirements/core/core-02-camera-inference/PRD.md) (`src/edge_ai/`) | Local video/webcam capture & YOLO object detection | `python -m pytest -q tests/edge_ai` | [PR #32 merged](https://github.com/ysujith728/orbit-edge-x/pull/32); OpenCV capture and CPU YOLO adapter (`YoloDetector`, `InferenceRunner`) verified with unit tests (live clip accuracy & contract check pending `#3` closure) |
-| [CORE-03](../requirements/core/core-03-resource-monitoring/BUILD-NOTES.md) | Periodic resource telemetry & capability profiling | `python -m pytest -q tests/resource_management` · `python -m src.resource_management` | [PR #27 merged](https://github.com/ysujith728/orbit-edge-x/pull/27); real `psutil` sampling, scoring, and runtime emission verified |
-| [CORE-05](../requirements/core/core-05-handover-context/BUILD-NOTES.md) | Topology-based camera handover hints | `python -m pytest -q tests/handover` · `python -m orbit_edge.handover` | [PR #21 merged](https://github.com/ysujith728/orbit-edge-x/pull/21); 19 tests pass with 4/5 correct predictions and 1 explicit unmapped abstention on synthetic journeys |
-| [CORE-07](../requirements/core/core-07-placement-forecast/BUILD-NOTES.md) | Static, reactive, and predictive task placement | `python -m pytest -q tests/scheduler` · `python -m orbit_edge.scheduler --mode predictive` | [PR #26 merged](https://github.com/ysujith728/orbit-edge-x/pull/26); 9 tests pass; on synthetic rising-CPU fixture (`10%→25%→40%`), predictive mode shifts placement from `worker-a` (`0.56875` forecast pressure) to `worker-b` (`0.47875`) |
+Input: synthetic worker readings.
 
-## 4. Review 1 demonstration script
-
-1. Run `python -m unittest discover -s tests -v` and `python -m pytest -q` on `main` to confirm the baseline suite passes.
-2. Run `python -m orbit_edge demo` to show synthetic frame generation, threshold detection, HTTP metadata transmission, and payload byte comparison.
-3. Run `python -m orbit_edge.cluster demo`, `python -m src.resource_management`, and `python -m orbit_edge.scheduler --mode predictive` (plus `--mode static` and `--mode reactive`) to demonstrate membership, real host resource sampling, and predictive placement.
-4. Run `src/edge_ai/` on a consented video clip or local webcam to demonstrate real edge AI object detection emitting JSON metadata (distinguishing it from the synthetic threshold starter).
-5. When `INT-01` and `CORE-04` are ready (due Jan 4), run Head and Worker across two physical laptops over the authorized LAN (plus optional LF Edge `NanoMQ` transport comparison) and save measured RTT/delivery logs.
-6. Demonstrate preliminary failure behavior: invalid token rejection (`401`), worker heartbeat timeout (`active → suspected → offline`), and controlled connection drop (noting durable replay is scoped in `CORE-08`).
-
-## 5. Review 1 evidence tracker
-
-| Item | Status | Owner |
+| Situation | Before the fix | Now |
 |---|---|---|
-| Single-host source generation, detection & HTTP transfer | Verified | Sujith |
-| Real host resource telemetry (`CORE-03`) | Verified | Vignesh |
-| Predictive placement fixture (`CORE-07`) | Verified | Vignesh |
-| Cluster membership & handover fixtures (`CORE-01`, `CORE-05`) | Verified | Sujith |
-| Local video capture & YOLO adapter (`src/edge_ai/`) | Merged (`PR #32`); contract check pending (`#3`) | Bhavith |
-| HTTP peer/transport & optional NanoMQ adapter (`CORE-04`) | Pending (`#5`) | Harshith |
-| Local tracking & durable offline outbox (`CORE-06`, `CORE-08`) | Pending (`#7`, `#9`) | Bhavith / Harshith |
-| Two physical laptops LAN vertical slice (`INT-01`) | Pending (`#14`, target Jan 4) | Sujith + All |
+| Laptop A rising to 95% CPU, laptop B idle | Work stayed on A | Work moves to B |
+| A person is heading to laptop B's camera | B attracted extra work | Extra work goes to laptop C |
 
-Record physical run manifests using [evaluation protocol](../research/evaluation.md) and laptop specs in [hardware inventory](hardware-inventory.md).
+## Earlier measurements
+
+- **Resource monitoring, real laptop (Vignesh, i7-12700H).** CPU rose from 5.4% to 26.8% under 8 load processes, and the headroom score fell from 0.660 to 0.530. [Details](../docs/progress/module-1/vignesh.md).
+- **Two physical laptops over a phone hotspot (Vignesh and Sujith, 21 December).** Work went to the free laptop, moved when it was stopped, and returned when it came back. Synthetic pictures, real resource readings. [Details](../requirements/integration/int-02-cluster-scheduling-ui/BUILD-NOTES.md).
+
+## Still to do before Review 1
+
+| Item | Owner | Due |
+|---|---|---|
+| Run the [setup guide](../docs/SETUP.md) with two phones and two laptops, and record FPS and delay | All, led by Sujith | 4 January |
+| 20 labelled walks, counting missed and false alerts | Bhavith and Sujith | 4 January |
+| Unplug a laptop during the run and time the map change | Harshith | 4 January |
+| Measure network bytes with and without video | Vignesh | 4 January |
+
+## Live demonstration, about 5 minutes
+
+1. Show the live map with all phones and laptops connected.
+2. A teammate walks from phone 1 to phone 2. Point out the dashed line.
+3. They stop before phone 2. Wait for the alert.
+4. Ask `person last 5 minutes`.
+5. Choose **What if this laptop fails?**, then stop that laptop for real. Its camera will not move yet, so say that this is INT-04.
+6. Restart the laptop and show it return.
+
+**Backup.** If Wi-Fi or a phone fails, run `python -m orbit_edge.live demo --port 8765 --hold` and say that the pictures are generated.
