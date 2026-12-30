@@ -2,6 +2,13 @@
 
 Dates are the team's proposed targets, with Review 1 tentatively on 6–7 January 2027. Final college review dates are unknown; target a complete reproducible project by 12 February and allow a week of buffer.
 
+## Changes on 30 December 2026
+
+- Main use case: campus and event safety with phone cameras.
+- New cores for Review 1: phone cameras (C13), missing arrival (C14), ask the cameras (C15) and what-if (C16).
+- C09 and INT-02 moved before Review 1 so that the live map can be shown.
+- After Review 1, the order is: matching people across cameras (C10) to make alerts work in crowds, moving cameras after a failure (INT-04), then Head election (C12).
+
 ## Phase schedule
 
 | Dates | Parallel work | Exit gate |
@@ -10,11 +17,13 @@ Dates are the team's proposed targets, with Review 1 tentatively on 6–7 Januar
 | Dec 21–24 | Sujith C01; Vignesh C03; Bhavith C02; Harshith C04 | Node/capability and telemetry fixtures, real Linux/Windows hardware survey |
 | Dec 25–27 | Bhavith C02 + Harshith C04 finish; Sujith C05, Vignesh C07 start | Video or fixture inference and HTTP measured independently |
 | Dec 28–Jan 2 | Sujith C05; Bhavith C06; Vignesh C07; Harshith C08 | Four independent algorithm/reliability demonstrations; reviewed PRs |
-| Jan 3–4 | Sujith leads INT-01; all assist per interface | Two-laptop data path and evidence; fallback loopback explicitly labeled |
+| Dec 30 | C13 to C16, live map, NanoMQ trial and one-computer INT-01 merged | Demo, outage and detection checks recorded |
+| Dec 31–Jan 2 | All: run the demo, fill in hardware, read papers | Demo works on every laptop |
+| Jan 3–4 | Sujith leads the physical INT-01 run; all assist | Two phones and two laptops, labelled walks, failure timing |
 | Jan 5 | All: report rehearsal, evidence check and backup | Nine review sections prepared; evidence status verified |
 | Jan 6–7 | Review 1 | Live proof, architecture, research gap, testbed and failure analysis |
-| Jan 8–16 | Sujith C09; Bhavith C10; Vignesh C11; Harshith C12 | UI, global association, adaptation and leader independent fixtures |
-| Jan 17–23 | Vignesh INT-02, Bhavith INT-03; Harshith C12 | Live topology/scheduler and multi-camera tests; quorum sandbox |
+| Jan 8–16 | Sujith alert tuning from the walks; Bhavith C10; Vignesh C11; Harshith C12 | Alert accuracy, global association, adaptation and leader independent fixtures |
+| Jan 17–23 | Bhavith INT-03, Vignesh supports; Harshith C12 | Live topology/scheduler and multi-camera tests; quorum sandbox |
 | Jan 24–27 | Harshith INT-04, others support | Real eligible offload, policy and timeout/replay |
 | Jan 28–Feb 3 | Sujith INT-05, Harshith reviews | Quorum and disconnected local recovery |
 | Feb 4–12 | Vignesh INT-06, all collect experiments | Matched baselines and measured fault results, complete demo |
@@ -28,6 +37,14 @@ flowchart LR
     C02[C02 Inference] --> I01
     C03[C03 Telemetry] --> I01
     C04[C04 Transport] --> I01
+    C13[C13 Phones] --> I01
+    C14[C14 Missing arrival] --> I01
+    C15[C15 Search] --> I01
+    C16[C16 What-if] --> I01
+    C05 --> C14
+    C07 --> C16
+    C08 --> I01
+    C09 --> I01
     C01 --> I02[INT-02 Scheduler/UI]
     C03 --> I02
     C07[C07 Scheduling] --> I02
@@ -62,7 +79,7 @@ Every feature core has fixture-based entry points so the connectors do not block
 
 | Member | Independently owned | Integration lead | Review writing |
 |---|---|---|---|
-| Sujith | C01, C05, C09 | INT-01, INT-05 | Problem, architecture, testbed |
+| Sujith | C01, C05, C09, C13, C14, C15, C16 | INT-01, INT-05 | Problem, architecture, testbed |
 | Bhavith | C02, C06, C10 | INT-03 | Camera literature, analytics metrics and prototype |
 | Vignesh | C03, C07, C11 | INT-02, INT-06 | Services, resource management and experiments |
 | Harshith | C04, C08, C12 | INT-04 | Deployment, LF Edge and failure analysis |

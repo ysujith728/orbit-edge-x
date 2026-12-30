@@ -20,6 +20,28 @@ The merged `shared/_resource_event.py`, `shared/telemetry.py` and `shared/task.p
 | ProfilePolicy | policy_id, camera_id, profile_id, min_quality, expires_at_ms, leader_epoch | C11 → C02 |
 | EventAck | event_id, accepted, duplicate, optional error | Head → C08 |
 
+## Live slice messages (INT-01)
+
+These are version 1 additions. Older dashboards and Heads ignore fields they do not know.
+
+| Type | Fields | Producer → consumer |
+|---|---|---|
+| StreamReport | camera_id, kind (network, device, file, synthetic), status, fps or null, frames_received, frames_skipped, reconnects | C13 worker → Head |
+| Arrival | arrival_id (same as hint_id), label, source and target camera, status, left_at_ms, expected_at_ms, deadline_ms | C14 → C09 |
+| SearchQuery / Sighting | labels, colour, since_ms, until_ms, limit / node, camera, track, label, colour, first and last seen | C15 Head ↔ worker |
+| WhatIfReport | failed_node, verdict, cameras with moves_to and reason, `simulated: true` | C16 → C09 |
+| Snapshot additions | `head` (fixed or elected), `links` (stream, control, predicted), `alerts` | Head → C09 |
+
+| Route | Who may call it |
+|---|---|
+| `POST /v1/nodes/register`, `/v1/telemetry`, `/v1/tracks`, `/v1/streams` | Workers with a token. From the LAN only when the Head runs with `--lan` |
+| `GET /v1/snapshot`, `/v1/events/live`, `/v1/ask`, `/v1/what-if` | The dashboard on the Head's own computer |
+| `POST /v1/search` on each worker | The Head, with the join token |
+
+Registration and telemetry replies include `head_time_ms`. Workers use it to report in Head time, so laptop clocks need not match.
+
+**HandoverHint meaning.** The scheduler keeps room on the target camera's laptop. It does not send extra work there.
+
 ## Endpoints and transport
 
 Review prototype uses HTTP `GET /health`, `GET /snapshot`, `POST /events`. Target REST paths: `POST /v1/nodes/register`, `POST /v1/nodes/{id}/heartbeat`, `POST /v1/events`, `POST /v1/tasks`, `GET /v1/snapshot`, and WebSocket `/v1/events/live`. Head default 8765 (starter), worker peer port 8766, dashboard dev port 5173, optional MQTT 1883 in private testbed (8883 TLS), consensus 2379/2380 reserved for an etcd trial. Configure actual ports and bind addresses per node.

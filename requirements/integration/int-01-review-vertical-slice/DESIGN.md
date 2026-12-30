@@ -1,7 +1,10 @@
 # INT-01 — Design and interfaces
 
-Integrate C01 + C02 + C03 + C04. Use the [shared contracts](../../../architecture/contracts.md) and preserve component ownership.
+| File | Job |
+|---|---|
+| `orbit_edge/live/worker.py` | One laptop: cameras, detection, tracking, outbox, search |
+| `orbit_edge/live/view.py` | Head state: links, arrivals, alerts, search, what-if |
+| `orbit_edge/live/http.py` | Head addresses used by workers and the dashboard |
+| `orbit_edge/live/demo.py` | The one-computer demonstration |
 
-Connect registry, event adapter and capture pipeline; verify enrollment, heartbeat and Head receipt on two authorized LAN devices. Keep starter as fallback if component unready.
-
-Require component commit references and a reproducible test environment. Run fixture and physical/network modes separately where applicable.
+Message formats are in the [shared contracts](../../../architecture/contracts.md#live-slice-messages-int-01). Workers may connect from the local network only with tokens. Dashboard addresses answer only on the Head's own computer.

@@ -1,0 +1,2 @@
+# Optional CORE-04 broker client.
+paho-mqtt==2.2.0

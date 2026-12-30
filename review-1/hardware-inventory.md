@@ -1,10 +1,12 @@
 # Testbed inventory worksheet
 
-Fill before 24 December, verify before Review 1. Machines and capabilities may change.
+**Overdue.** Each member fills in their own row before 3 January.
+
+Windows: open Task Manager, then Performance. Python: `python --version`. Address: `ipconfig`.
 
 | Device / owner | CPU / cores | RAM | GPU/provider | OS/Python | Camera/source | Network/IP | Voter? |
 |---|---|---|---|---|---|---|---|
-| A / Sujith | TBD | TBD | TBD | TBD | TBD | private test LAN | candidate |
+| A / Sujith (check) | Intel Core i7-1355U, 12 logical cores | 15.7 GB | CPU used, GPU TBD | Windows 11 / 3.13.2 | TBD | private test LAN | candidate |
 | B / Bhavith | TBD | TBD | TBD | TBD | TBD | private test LAN | candidate |
 | C / Vignesh | TBD | TBD | TBD | TBD | TBD | private test LAN | candidate |
 | D / Harshith | TBD | TBD | TBD | TBD | TBD | private test LAN | optional |

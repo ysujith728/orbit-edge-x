@@ -1,5 +1,33 @@
 # Architecture
 
+**In short:** phones send video to nearby laptops. Laptops analyse it and send small text records to one coordinator, the Head. The dashboard reads from the Head. See the [project guide](../docs/GUIDE.md) for a full example.
+
+## What runs for Review 1
+
+```mermaid
+flowchart LR
+    P1[Phone 1] -->|video C13| WA
+    P2[Phone 2] -->|video C13| WB
+    subgraph WA[Laptop A worker]
+        DA[Detect C02] --> TA[Track C06] --> OA[Outbox C08]
+        TA --> SA[Search records C15]
+    end
+    subgraph WB[Laptop B worker]
+        DB[Detect C02] --> TB[Track C06] --> OB[Outbox C08]
+        TB --> SB[Search records C15]
+    end
+    subgraph HEAD[Head]
+        R[Members C01] --> S[Scheduler C07] --> W[What-if C16]
+        HO[Next camera C05] --> M[Missing arrival C14]
+        HO --> S
+    end
+    OA -->|text records| HEAD
+    OB -->|text records| HEAD
+    HEAD --> UI[Live map C09]
+```
+
+The Head is fixed for Review 1. The diagrams below show the full target design, including the parts planned later: election (C12), matching people across cameras (C10) and peer execution of camera work (INT-04).
+
 ## Architecture decision
 
 | Candidate | Strong point | Limitation for this workload |
@@ -8,9 +36,14 @@
 | Independent edge | Local privacy and low response delay | No collaboration or dynamic resource sharing |
 | Static hierarchy | Global inventory and deterministic placement | Slow response to pressure/partition, fixed controller |
 | Peer-only mesh | Local autonomy | Coordination and ordering complexity as nodes grow |
-| **Hybrid hierarchical edge** | Local inference plus logical Head, directed peer collaboration and replicated control | More protocol and recovery complexity |
+| LF Edge platforms (`EVE-OS` / `EdgeX` / `Open Horizon`) | Production zero-trust OS (`EVE-OS`), ONVIF video microservices (`EdgeX`), autonomous fleet rollout (`Open Horizon`) | Bare-metal OS flashing (`EVE-OS`) or full microservice stacks (`EdgeX`) add setup overhead on mixed Windows/Linux team laptops without built-in predictive cross-camera scheduling |
+| **Hybrid hierarchical edge (+ LF Edge NanoMQ)** | Local inference plus logical Head, directed peer collaboration, replicated control, and lightweight **NanoMQ** event transport | More protocol and recovery complexity |
 
-Use the hybrid design. Keep the worker data plane independent from the Head. Centralize scheduling decisions under a leased leader with persisted assignment epochs. Let selected workers communicate directly for eligible tasks and metadata. Consensus voters are separate logical roles from ordinary worker membership.
+**Why hybrid suits this problem.** Video must be processed near the phone (as with independent laptops), but someone leaving camera 1 can only be missed at camera 2 if something sees both (as with a central server). The hybrid design gives both.
+
+**What we changed from a standard hierarchy:** records are kept locally when the Head is away, searches are sent to the laptops, the scheduler uses predicted arrivals, and a broken camera is never reported as a missing person.
+
+Use the hybrid design, adapting autonomous offline survivability from **EVE-OS**, local video-analytics ingestion from **EdgeX** deployment studies, and **NanoMQ** as the bounded MQTT adapter (`CORE-04`). Keep the worker data plane independent from the Head. Centralize scheduling decisions under a leased leader with persisted assignment epochs. Let selected workers communicate directly for eligible tasks and metadata. Consensus voters are separate logical roles from ordinary worker membership.
 
 ## L0 — Context
 

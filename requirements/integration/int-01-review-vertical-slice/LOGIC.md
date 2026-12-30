@@ -1,6 +1,10 @@
 # INT-01 — Integration flow
 
-1. Pin accepted component revisions (C01 + C02 + C03 + C04); wire adapters using shared contract fields.
-2. Connect registry, event adapter and capture pipeline; verify enrollment, heartbeat and Head receipt on two authorized LAN devices. Keep starter as fallback if component unready.
-3. Trigger the expected failure or degraded path and observe the end-to-end behavior, then restore the testbed.
-4. Capture actual outcomes, timing, topology and component commits.
+1. A worker joins the Head with the join token and learns the Head's time.
+2. For each camera it takes the newest picture, finds objects and tracks them.
+3. It stores a search record locally and puts a text record in its outbox.
+4. While the Head answers, the outbox is delivered. Otherwise records wait on disk.
+5. The Head checks that the laptop owns the camera and ignores duplicates.
+6. The Head predicts the next camera, waits for the arrival and raises an alert if it is missed.
+7. The dashboard receives the state once, then only the changes.
+8. Searches go from the Head to every laptop. What-if questions use the scheduler on a copy of the state.

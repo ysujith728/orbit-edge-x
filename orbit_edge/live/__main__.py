@@ -1,0 +1,137 @@
+"""Live edge slice.
+
+    python -m orbit_edge.live demo
+    python -m orbit_edge.live head --topology examples/two-phones.json --lan
+    python -m orbit_edge.live worker --node laptop-a --head http://HEAD-IP:8765 \\
+        --host 0.0.0.0 --advertise MY-IP --camera phone-1=http://PHONE-IP:8080/video
+
+Set ORBIT_TESTBED_JOIN_TOKEN on every laptop and a different
+ORBIT_TESTBED_NODE_TOKEN (16+ characters) on each worker.
+"""
+
+import argparse
+import json
+import os
+import time
+from pathlib import Path
+
+from orbit_edge.handover.models import Topology
+
+
+def _secret(name: str, parser: argparse.ArgumentParser) -> str:
+    value = os.environ.get(name, "")
+    if len(value) < 16:
+        parser.error(f"set {name} to at least 16 characters")
+    return value
+
+
+def _cameras(values: list[str], parser: argparse.ArgumentParser) -> dict[str, str]:
+    cameras = {}
+    for value in values:
+        camera_id, separator, target = value.partition("=")
+        if not separator or not camera_id or not target or camera_id in cameras:
+            parser.error("use --camera ID=URL, ID=webcam:0 or ID=clip.mp4, with unique IDs")
+        cameras[camera_id] = target
+    return cameras
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    demo = commands.add_parser("demo", help="whole story on one computer")
+    demo.add_argument("--port", type=int, default=0)
+    demo.add_argument("--hold", action="store_true", help="keep running for the dashboard")
+    head = commands.add_parser("head", help="coordinator and dashboard API")
+    head.add_argument("--topology", type=Path, required=True)
+    head.add_argument("--port", type=int, default=8765)
+    head.add_argument("--dashboard-origin", default="http://127.0.0.1:5173")
+    head.add_argument("--dashboard-peer", action="append", default=[],
+                      help="extra address allowed to read the dashboard API")
+    head.add_argument("--lan", action="store_true", help="accept workers from the LAN")
+    worker = commands.add_parser("worker", help="laptop that analyses cameras")
+    worker.add_argument("--node", required=True)
+    worker.add_argument("--head", required=True)
+    worker.add_argument("--camera", action="append", required=True)
+    worker.add_argument("--host", default="127.0.0.1")
+    worker.add_argument("--advertise", help="address the Head uses to reach this laptop")
+    worker.add_argument("--port", type=int, default=8766)
+    worker.add_argument("--model", default="yolo11n.pt")
+    worker.add_argument("--confidence", type=float, default=0.4)
+    worker.add_argument("--max-fps", type=float, default=5)
+    worker.add_argument("--data-dir", type=Path, default=Path("runtime"))
+    fake = commands.add_parser("fake-phone", help="serve one JPEG as a camera stream")
+    fake.add_argument("--image", type=Path, required=True)
+    fake.add_argument("--port", type=int, default=8080)
+    fake.add_argument("--fps", type=float, default=10)
+    args = parser.parse_args()
+
+    if args.command == "demo":
+        from .demo import run_demo
+
+        print(json.dumps(run_demo(port=args.port, hold=args.hold), indent=2))
+        return
+
+    if args.command == "fake-phone":
+        from src.edge_ai.fake_phone import create_fake_phone
+
+        picture = args.image.read_bytes()
+        with create_fake_phone(lambda: picture, port=args.port, fps=args.fps) as server:
+            print(f"Fake phone: http://127.0.0.1:{args.port}/video", flush=True)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+        return
+
+    join_token = _secret("ORBIT_TESTBED_JOIN_TOKEN", parser)
+    if args.command == "head":
+        from aiohttp import web
+
+        from .head import build_head
+
+        topology = Topology.model_validate_json(args.topology.read_text(encoding="utf-8"))
+        _, app = build_head(
+            topology, join_token, dashboard_origin=args.dashboard_origin,
+            allow_lan_workers=args.lan,
+            dashboard_peers=frozenset({"127.0.0.1", *args.dashboard_peer}),
+        )
+        web.run_app(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port)
+        return
+
+    if args.host == "0.0.0.0" and not args.advertise:
+        parser.error("--advertise is required with --host 0.0.0.0")
+    node_token = _secret("ORBIT_TESTBED_NODE_TOKEN", parser)
+    targets = _cameras(args.camera, parser)
+    import numpy as np
+
+    from src.edge_ai.detector import YoloDetector
+    from src.edge_ai.video_source import Frame
+
+    from .sources import open_camera
+    from .worker import EdgeWorker
+
+    detector = YoloDetector(args.model, args.confidence)
+    print("Warming up the detector...", flush=True)
+    detector.detect(Frame(np.zeros((480, 640, 3), dtype="uint8"), "warm-up", 1, 1))
+    edge = EdgeWorker(
+        node_id=args.node, head_url=args.head, join_token=join_token, node_token=node_token,
+        cameras={name: open_camera(name, target) for name, target in targets.items()},
+        detector=detector, model=Path(args.model).stem, data_dir=args.data_dir,
+        host=args.host, advertise=args.advertise, port=args.port, max_fps=args.max_fps,
+    )
+    edge.start()
+    try:
+        while "head" not in edge.camera_errors:
+            time.sleep(5)
+            print(json.dumps(edge.status()), flush=True)
+        raise SystemExit("The Head refused this laptop. Check ORBIT_TESTBED_JOIN_TOKEN.")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        edge.stop()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,28 +1,77 @@
-# ORBIT-EDGE X | Documentation
+# ORBIT-EDGE X
 
-**Academic specification and delivery plan · December 2026**
+**Phones become safety cameras. Nearby laptops watch the video together, notice when someone does not arrive where expected, and keep working when a laptop or the network fails. No cloud is needed.**
 
-This branch is the source of truth for scope, architecture, SORs, core acceptance and team scheduling. The implementation and runnable starter live on [main](https://github.com/ysujith728/orbit-edge-x/tree/main).
+![Live dashboard showing two cameras, two laptops, the Head, a missed arrival and a search](docs/images/live-dashboard.png)
 
-## Start here
+*The dashboard connected to our one-computer demo. The pictures are generated and no real person was filmed.*
 
-| Document | Contents |
+## The idea in one minute
+
+A college fest needs temporary cameras. Sending every video to one server is slow, uses a lot of network, and stops completely if that server fails.
+
+We place phones as cameras and let ordinary laptops share the work:
+
+1. **See.** Each laptop finds people and objects in its own phone's video.
+2. **Share little.** Only small text records leave the laptop, such as "person, camera 1, 10:42". The video stays.
+3. **Predict.** If someone walks out of camera 1 towards camera 2, the system expects them there.
+4. **Notice.** If they never appear, it asks a person to check the area between the cameras.
+5. **Survive.** If the coordinator stops, laptops keep watching and send their records later.
+
+> **Example.** Asha walks past Phone 1 towards the stairs. Phone 2 is at the top. She normally takes 5 seconds. She falls on the stairs, where there is no camera. After the waiting time, the dashboard shows "Expected arrival missed" and a volunteer goes to look.
+
+## Try it on one computer
+
+Python 3.11 or newer is needed. No phone or camera is required.
+
+```sh
+git clone https://github.com/ysujith728/orbit-edge-x
+cd orbit-edge-x
+python -m pip install -r requirements-dev.txt
+python -m orbit_edge.live demo
+```
+
+The demo takes about 20 seconds. It runs a Head and two laptop programs, shows one person arriving and one going missing, answers a question and rehearses a laptop failure.
+
+To watch it on the dashboard, use two terminals. Node.js 22.12 or newer is needed.
+
+```sh
+python -m orbit_edge.live demo --port 8765 --hold
+```
+
+```sh
+cd dashboard
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173 and choose **Live API**. For real phones and several laptops, follow the [setup guide](docs/SETUP.md).
+
+## Where to go next
+
+| I want to | Read |
 |---|---|
-| [Statement of Requirements](requirements/SOR.md) | Product scope, functional and quality requirements |
-| [Architecture](architecture/README.md) | Alternatives, layers, topology and component responsibilities |
-| [Communication contracts](architecture/contracts.md) | Shared IDs, envelopes, ports, states and protocol rules |
-| [Resource management](architecture/resource-management.md) | Capacity, constraints, scheduling and adaptive quality |
-| [Core specifications](requirements/README.md) | Independent and integration core index, PRDs, designs, logic, cases |
-| [Implementation plan](implementation-plan/roadmap.md) | Schedule, dependencies, ownership and handoffs |
-| [Task board](implementation-plan/task-board.md) | Dated actionable assignments and status |
-| [Team workflow](implementation-plan/workflow.md) | Parallel collaboration and evidence ownership |
-| [Review 1](review-1/README.md) | All nine instructor requirements and submission checklist |
-| [Literature survey](research/literature.md) | Research comparisons and gap |
-| [LF Edge assessment](research/lf-edge.md) | Fit, proposed adoption and demonstration gate |
-| [Evaluation protocol](research/evaluation.md) | Baselines, metrics and experiments |
-| [Existing resource module evidence](docs/progress/module-1/vignesh.md) | Vignesh's merged resource-monitoring contribution and controlled CPU-load results |
-| [Deployment and testbed](architecture/deployment.md) | Physical setup, operational plan and failure handling |
+| Understand the whole project | [Project guide](docs/GUIDE.md) |
+| Connect phones and laptops | [Setup guide](docs/SETUP.md) |
+| See how each edge computing idea is used | [Edge concepts](docs/GUIDE.md#how-we-use-edge-computing) |
+| Prepare for Review 1 | [Review 1 package](review-1/README.md) |
+| Check what is finished | [Task board](implementation-plan/task-board.md) |
+| Study the design | [Architecture](architecture/README.md) and [message formats](architecture/contracts.md) |
+| Read exact requirements | [Requirements](requirements/SOR.md) and [module specifications](requirements/README.md) |
+| See related research | [Literature survey](research/literature.md) |
+| Contribute | [Contributing](CONTRIBUTING.md) |
 
-**Target review:** 6–7 January 2027 (tentative). Planning dates after this review are internal team targets and should be revised against the confirmed college calendar.
+## What works today
 
-The [original proposal](reference/original-proposal.md) is retained as the design brief. The SOR and core specifications control implementation priorities.
+| Part | Status on 30 December 2026 |
+|---|---|
+| Joining, health checks, resource measurement, scheduling, tracking, arrival prediction | Working and tested |
+| Missing arrival alert, search, what-if rehearsal, live map | Working and tested with generated pictures |
+| Real object detection (YOLO11n) | Tested on still pictures sent as live video |
+| Recovery after the coordinator stops | Tested for 35 seconds on one computer, nothing lost |
+| Physical phones, and this full system on two laptops | **To be done by 4 January** |
+| Moving a camera to another laptop, matching people across cameras, choosing a new Head | Planned after Review 1 |
+
+## Team
+
+Sujith, Bhavith, Vignesh and Harshith. Ownership is listed in the [task board](implementation-plan/task-board.md).
