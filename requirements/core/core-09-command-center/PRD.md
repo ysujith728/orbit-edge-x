@@ -17,6 +17,8 @@ Dynamic topology and event-driven operations UI. Deliver a runnable independentl
 | System | Are the phones and laptops working, and which one is busy? |
 | Results | Can I trust the alerts, and how well does the edge work? |
 
+[Follow-up #73](https://github.com/ysujith728/orbit-edge-x/issues/73) adds a route coverage summary and direct worker inspection to Watch. Results compares recorded payloads with a user-adjustable video model. This uses existing v1 fields and makes no changes to cameras or placement.
+
 - Scope: Use React + TypeScript after fixtures agree. Show live vs fixture modes, actual timestamps, stale/offline states, dynamic camera grid and topology. Connect snapshot then ordered deltas; reconnect on gap. Add experiment views after basic flow.
 - Downstream: C09 fixture -> INT-01, INT-02, INT-05.
 

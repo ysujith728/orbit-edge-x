@@ -11,7 +11,7 @@ flowchart LR
     P1[Phone 1<br/>camera] -->|HTTP or RTSP video| A
     P2[Phone 2<br/>camera] -->|HTTP or RTSP video| B
     subgraph NET[Private Wi-Fi or hotspot]
-        A[Laptop A<br/>worker, Head :8765<br/>dashboard :5173]
+        A[Laptop A<br/>worker, Head :8765<br/>built dashboard on Head]
         B[Laptop B<br/>worker :8766]
         C[Laptop C, optional<br/>spare worker]
         MQ[NanoMQ :1883<br/>transport trial]
@@ -38,7 +38,7 @@ flowchart LR
     LAN -. optional .-> MQ[NanoMQ container]
 ```
 
-Record hardware per laptop (CPU model/cores, RAM, GPU/provider, OS, power mode, camera, IP, software versions). Minimum demo: two physical laptops for Review 1, three independent voters for failover validation; if resources are unavailable, clearly identify logical single-host agents. The Head may colocate with a worker; capacity is counted once. Cloud is optional for future archive only.
+The built dashboard uses the Head's own port. Port 5173 is for Vite development. Keep the operator browser on the Head laptop. Record CPU, memory, GPU provider, power mode, cameras and software per device. Count the Head and its local worker once for capacity. The physical Review 1 test requires two laptops. Automatic election requires three independent voters later. See the [field guide](../review-1/field-guide.md) for test windows and handoffs.
 
 ## Development and maintenance plan
 

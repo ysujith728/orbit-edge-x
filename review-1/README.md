@@ -4,7 +4,9 @@
 
 **Our project in one sentence:** phones become safety cameras, and nearby laptops analyse the video together, notice when someone does not arrive where expected, and keep working through failures without the cloud.
 
-![Control room with a missed arrival](../docs/images/watch-missing.png)
+**Start with the [field guide](field-guide.md)** for the three-minute demo, a testbed diagram, the 20-walk comparison, network measurement windows and failure drills. The [CORE-09 update](https://github.com/ysujith728/orbit-edge-x/pull/76) contains the dashboard and the offline scoring tool.
+
+![Control room with a missed arrival on generated input](../docs/images/edge-watch.png)
 
 ## The nine required sections
 
@@ -20,7 +22,7 @@
 | 8 | Prototype and experiments | [Prototype](08-prototype.md) | Bhavith | Works on one computer. **Physical phones and two laptops pending** |
 | 9 | Failure analysis | [Failures](09-failure-analysis.md) | Harshith | Ready |
 
-LF Edge, which sir asked us to apply: we **use NanoMQ** and tested it with a real broker. We compared EVE, EdgeX, Open Horizon, eKuiper and Fledge and explain why they were not chosen.
+The live system exchanges HTTP records. We tested **NanoMQ** separately with a real broker as the LF Edge experiment. The [assessment](../research/lf-edge.md) compares EVE, EdgeX, Open Horizon, eKuiper and Fledge.
 
 ## Who does what before Review 1
 
@@ -58,7 +60,8 @@ LF Edge, which sir asked us to apply: we **use NanoMQ** and tested it with a rea
 - [x] All nine sections written
 - [x] One-computer demo, dashboard, Head outage test and real NanoMQ test
 - [x] Real YOLO tested on photographs sent as live streams
-- [x] Control room, alert reviews, power saving and automatic report
+- [x] Control room, alert reviews, quiet-scene CPU time experiment and automatic report
+- [ ] Room projector check and matched traffic measurements
 - [ ] Physical phones and two laptops
 - [ ] Hardware table complete
 - [ ] Papers read and verified by the assigned member

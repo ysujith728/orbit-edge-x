@@ -40,6 +40,8 @@ Pilot with 3 × 60-second trials per available setting after warm-up. Randomize 
 
 ## Missing arrival trial
 
+Use the [field guide and paired scorer](../review-1/field-guide.md). Keep the generated plan and raw labels in ignored `runtime/`. Compare both methods on the same walk. Record the actual input type, not just the declared command-line mode.
+
 1. Place two phones with a hidden gap between them. Time 10 normal walks to set the waiting time.
 2. Do 20 labelled walks in random order: 10 arrive, 5 turn back or stop, and 5 happen while phone 2 is switched off.
 3. Record the expected and reported result of each walk.
