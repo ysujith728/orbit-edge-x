@@ -21,6 +21,7 @@ from orbit_edge.scheduler.models import (
 
 FRESH_MS = 6_000
 FORECAST_MS = 5_000
+TREND_WEIGHT = 0.75
 COOLDOWN_MS = 10_000
 MEMORY_RESERVE = 256 * 1024**2
 # Starting values to calibrate on the testbed: above this forecast a worker is
@@ -96,7 +97,12 @@ def forecast_cpu(history: Sequence[Reading], now_ms: int) -> float | None:
     for (previous_ms, previous), (at_ms, value) in pairwise(samples):
         estimate = 0.5 * value + 0.5 * estimate
         slope = 0.5 * (value - previous) / (at_ms - previous_ms) + 0.5 * slope
-    return max(0.0, min(1.0, estimate + slope * FORECAST_MS))
+    # One jump is usually noise. Follow a trend only after two moves the same way.
+    recent = [value for _, value in samples[-3:]]
+    sustained = len(recent) == 3 and (recent[1] - recent[0]) * (recent[2] - recent[1]) > 0
+    if sustained:
+        estimate = recent[2] + TREND_WEIGHT * slope * FORECAST_MS
+    return max(0.0, min(1.0, estimate))
 
 
 def _slowdown(predicted_cpu: float) -> float:

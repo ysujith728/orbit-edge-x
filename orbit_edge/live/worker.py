@@ -94,6 +94,7 @@ class EdgeWorker:
             camera_id: Pace("on_guard", config.active_fps) for camera_id in self.cameras
         }
         self._nudges = {camera_id: Event() for camera_id in self.cameras}
+        self._reported_paces: dict[str, str] = {}
         self._analysed = dict.fromkeys(self.cameras, 0)
         self._session: str | None = None
         self._stop = Event()
@@ -214,6 +215,10 @@ class EdgeWorker:
             },
             self._node_token,
         )
+        self._send_streams()
+
+    def _send_streams(self) -> None:
+        paces = {camera_id: pace.state for camera_id, pace in self._paces.items()}
         streams = []
         for camera_id, (source, kind) in self.cameras.items():
             stats = source.stats()
@@ -239,6 +244,7 @@ class EdgeWorker:
             },
             self._node_token,
         )
+        self._reported_paces = paces
 
     def _listen(self) -> None:
         """Ask often whether someone is expected, so a camera wakes in time."""
@@ -256,6 +262,10 @@ class EdgeWorker:
                     pacer = self._pacers.get(item["camera_id"])
                     if pacer and pacer.wake(item["until_ms"]):
                         self._nudges[item["camera_id"]].set()
+                # Show a camera waking up now, not at the next health report.
+                current = {camera: pace.state for camera, pace in self._paces.items()}
+                if current != self._reported_paces:
+                    self._send_streams()
             except (OSError, ValueError, KeyError, TypeError):
                 continue  # The health report decides whether the Head is away.
 

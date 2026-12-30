@@ -7,6 +7,7 @@ import json
 from threading import Lock
 
 from .contracts import DetectionEvent
+from .http_body import discard_body, read_body
 
 MAX_BODY = 8192
 MAX_EVENTS = 1000
@@ -43,7 +44,10 @@ def create_server(host: str, port: int, token: str) -> ThreadingHTTPServer:
     store = EventStore()
 
     class Handler(BaseHTTPRequestHandler):
+        timeout = 5
+
         def reply(self, status: int, data: dict):
+            discard_body(self)
             encoded = json.dumps(data).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -79,7 +83,7 @@ def create_server(host: str, port: int, token: str) -> ThreadingHTTPServer:
                 if not 0 < length <= MAX_BODY:
                     self.reply(413, {"error": "invalid body size"})
                     return
-                event = DetectionEvent.parse(json.loads(self.rfile.read(length)))
+                event = DetectionEvent.parse(json.loads(read_body(self, length)))
                 inserted = store.add(event)
             except (ValueError, UnicodeError):
                 self.reply(400, {"error": "invalid event"})
