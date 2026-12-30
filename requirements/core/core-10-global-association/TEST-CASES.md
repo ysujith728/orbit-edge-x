@@ -1,9 +1,12 @@
 # CORE-10 — Acceptance cases
 
-| Case | Procedure and expected evidence |
-|---|---|
-| C10-T01 | Feed fixture (Stored TrackEvent fixtures, camera adjacency and arrival windows); verify globaltrack id, association confidence and journey events matches the expected contract. |
-| C10-T02 | Test same object A→B, different object, ambiguous match, expired window, clock uncertainty, duplicate event and disconnected peer; report association precision/recall. |
-| C10-T03 | Run the component without peer implementation; include invocation, fixture and observed result. |
+| Case | Situation | Expected result |
+|---|---|---|
+| C10-T01 | One person walks from A to B | Matched |
+| C10-T02 | Two people leave, one arrives | Correct one matched, alert for the other |
+| C10-T03 | Two people in similar clothes | "Not sure", and nobody is cancelled |
+| C10-T04 | Lighting differs between cameras | Result recorded, with an example picture description |
+| C10-T05 | Late or repeated records | Same result, no double match |
+| C10-T06 | 30 labelled journeys by at least 4 consenting people | Precision at least 90%, recall at least 70%, reported with counts |
 
-Record run date, code commit, environment and passing/failing outcomes in [BUILD-NOTES](BUILD-NOTES.md). Integration evidence is tracked separately.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).

@@ -1,14 +1,13 @@
 # CORE-10 — Design
 
-Implementation location: `orbit_edge/analytics/association/`. Own this path and expose a typed, fixture-testable interface. Keep runtime adapters separable from core decision/data transformations.
+Location: `orbit_edge/identity/`.
 
 | Boundary | Design |
 |---|---|
-| Input | Stored TrackEvent fixtures, camera adjacency and arrival windows |
-| Output | GlobalTrack ID, association confidence and journey events |
-| Consumer | C10 fixture -> INT-03 |
+| Input | Finished and active tracks with descriptions, and waiting arrivals |
+| Output | `Association`: arrival, matched track or none, score, decision and reason |
 | Shared types | [Communication contracts](../../../architecture/contracts.md) |
 
-Restrict matching to topology/time candidates, compare label/appearance and temporal consistency, reject ambiguous matches; maintain TTL maps and provisional IDs. Start with controlled object markers or reproducible appearance descriptors; evaluate before adding heavier ReID.
+Keep the decision logic free of network and clock calls, so that tests can supply both. The live system connects it afterwards.
 
-Unit tests may use deterministic fixture inputs or isolated local dependencies; the integration core verifies the real surrounding service.
+[PRD](PRD.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)
