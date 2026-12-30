@@ -12,7 +12,7 @@ Every result says whether its input was real or generated. Nothing here is a cla
 | (iv) Processing functions | Detection, tracking, next-camera prediction, missing arrival, search |
 | (v) Demonstration and observations | Live dashboard and the experiments below |
 
-![Dashed line showing a person expected at phone 2](../docs/images/expected-arrival.png)
+![Watch page with a person on the way to the first floor](../docs/images/watch-expected.png)
 
 *Captured from the running demo with generated pictures.*
 
@@ -80,6 +80,19 @@ Input: synthetic worker readings.
 | Laptop A rising to 95% CPU, laptop B idle | Work stayed on A | Work moves to B |
 | A person is heading to laptop B's camera | B attracted extra work | Extra work goes to laptop C |
 
+## Experiment 6. Waking the next camera
+
+**Early wake time.** Input: generated walkers. The camera at phone 2 was woken 1.9 s before the person appeared (middle value of 3 arrivals).
+
+**Power saving.** Input: one quiet still picture sent as live video, real YOLO11n on the CPU, 10 seconds per run, order mixed.
+
+| Mode | Pictures analysed | CPU time |
+|---|---|---|
+| Fixed, 5 per second | 48, 48 | 60.0 s, 58.9 s |
+| Paced, 1 per second when quiet | 9, 11 | 19.0 s, 16.0 s |
+
+**Observation.** A quiet camera used about 70% less CPU time. This is the best case: a busy camera saves nothing, and the default quiet rate of 2 saves less.
+
 ## Earlier measurements
 
 - **Resource monitoring, real laptop (Vignesh, i7-12700H).** CPU rose from 5.4% to 26.8% under 8 load processes, and the headroom score fell from 0.660 to 0.530. [Details](../docs/progress/module-1/vignesh.md).
@@ -90,17 +103,19 @@ Input: synthetic worker readings.
 | Item | Owner | Due |
 |---|---|---|
 | Run the [setup guide](../docs/SETUP.md) with two phones and two laptops, and record FPS and delay | All, led by Sujith | 4 January |
-| 20 labelled walks, counting missed and false alerts | Bhavith and Sujith | 4 January |
+| 20 labelled walks, each alert reviewed on the dashboard | Sujith runs, Bhavith labels | 4 January |
+| Save `python -m orbit_edge.live report` after each run | Sujith | 4 January |
 | Unplug a laptop during the run and time the map change | Harshith | 4 January |
 | Measure network bytes with and without video | Vignesh | 4 January |
 
 ## Live demonstration, about 5 minutes
 
-1. Show the live map with all phones and laptops connected.
-2. A teammate walks from phone 1 to phone 2. Point out the dashed line.
-3. They stop before phone 2. Wait for the alert.
+1. On **Watch**, show "All clear".
+2. A teammate walks from phone 1 to phone 2. Point out the moving dot, and phone 2 waking early.
+3. They stop before phone 2. Read the headline aloud when it changes. Press **Really did not arrive**.
 4. Ask `person last 5 minutes`.
-5. Choose **What if this laptop fails?**, then stop that laptop for real. Its camera will not move yet, so say that this is INT-04.
+5. On **System**, choose **What if this laptop fails?**, then stop that laptop for real. Its camera will not move yet, so say that this is INT-04.
 6. Restart the laptop and show it return.
+7. On **Results**, show the score and the delays.
 
-**Backup.** If Wi-Fi or a phone fails, run `python -m orbit_edge.live demo --port 8765 --hold` and say that the pictures are generated.
+**Backup.** If Wi-Fi or a phone fails, run `python -m orbit_edge.live demo --open` and say that the pictures are generated.
