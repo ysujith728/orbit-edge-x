@@ -1,6 +1,8 @@
 # CORE-13 — Phone cameras as live streams
 
-Owner **Sujith** · suggested reviewer Bhavith · due 2027-01-04 · SORs SOR-18 · [Issue #42](https://github.com/ysujith728/orbit-edge-x/issues/42)
+Owner **Sujith** · suggested reviewer Bhavith · due 2027-01-04 · SORs SOR-18
+
+**Review 1** · [Milestone M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) · [Issue #42](https://github.com/ysujith728/orbit-edge-x/issues/42) · Merged. Physical phone pending
 
 ## Outcome
 
