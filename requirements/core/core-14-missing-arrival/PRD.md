@@ -1,6 +1,8 @@
 # CORE-14 — Missing arrival alert
 
-Owner **Sujith** · suggested reviewer Bhavith · due 2027-01-04 · SORs SOR-19 · [Issue #43](https://github.com/ysujith728/orbit-edge-x/issues/43)
+Owner **Sujith** · suggested reviewer Bhavith · due 2027-01-04 · SORs SOR-19
+
+**Review 1** · [Milestone M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) · [Issue #43](https://github.com/ysujith728/orbit-edge-x/issues/43) · Merged. Labelled walks pending
 
 ## Outcome
 

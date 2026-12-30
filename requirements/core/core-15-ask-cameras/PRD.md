@@ -1,6 +1,8 @@
 # CORE-15 — Ask the cameras
 
-Owner **Sujith** · suggested reviewer Vignesh · due 2027-01-04 · SORs SOR-20 · [Issue #44](https://github.com/ysujith728/orbit-edge-x/issues/44)
+Owner **Sujith** · suggested reviewer Vignesh · due 2027-01-04 · SORs SOR-20
+
+**Review 1** · [Milestone M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) · [Issue #44](https://github.com/ysujith728/orbit-edge-x/issues/44) · Merged. Real colour check pending
 
 ## Outcome
 

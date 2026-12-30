@@ -2,6 +2,8 @@
 
 Owner **Harshith** · reviewer Sujith · due 2027-01-02 · SORs SOR-10
 
+**Review 1** · [Milestone M02](https://github.com/ysujith728/orbit-edge-x/milestone/2) · [Issue #9](https://github.com/ysujith728/orbit-edge-x/issues/9) · Accepted
+
 ## Outcome
 
 Durable event storage and replay. Deliver a runnable independently testable module, sample input/output and evidence. The first component implementation accepts fixtures regardless of peer progress.

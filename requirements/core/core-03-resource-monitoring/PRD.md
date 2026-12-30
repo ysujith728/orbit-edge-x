@@ -2,6 +2,8 @@
 
 Owner **Vignesh** · reviewer Sujith · due 2026-12-24 · SORs SOR-02
 
+**Review 1** · [Milestone M01](https://github.com/ysujith728/orbit-edge-x/milestone/1) · [Issue #4](https://github.com/ysujith728/orbit-edge-x/issues/4) · Accepted
+
 ## Outcome
 
 Existing foundation: [PR #1](https://github.com/ysujith728/orbit-edge-x/pull/1) delivers the standalone sampling, task/telemetry schemas and scoring. Extend that code with periodic application-level metrics, profiling and integration adapters; review existing tests before changing the contracts.

@@ -9,6 +9,21 @@ Dates are the team's proposed targets, with Review 1 tentatively on 6–7 Januar
 - C09 and INT-02 moved before Review 1 so that the live map can be shown.
 - After Review 1, the order is: matching people across cameras (C10) to make alerts work in crowds, moving cameras after a failure (INT-04), then Head election (C12).
 
+## Milestones
+
+| Milestone | Contents | Due | State |
+|---|---|---|---|
+| [M01](https://github.com/ysujith728/orbit-edge-x/milestone/1) | CORE-01, 03, 04 | 27 December | Complete |
+| [M02](https://github.com/ysujith728/orbit-edge-x/milestone/2) | CORE-05 to CORE-08 | 2 January | Complete |
+| **[M03, Review 1](https://github.com/ysujith728/orbit-edge-x/milestone/3)** | CORE-02, 09, 13 to 16, INT-01, INT-02 | 7 January | Software merged. Physical checks left in CORE-02, 13, 14, 15 and INT-01 |
+| [M04](https://github.com/ysujith728/orbit-edge-x/milestone/4) | CORE-10, 11 | 16 January | After Review 1 |
+| [M05](https://github.com/ysujith728/orbit-edge-x/milestone/5) | CORE-12, INT-03 | 23 January | After Review 1 |
+| [M06](https://github.com/ysujith728/orbit-edge-x/milestone/6) | INT-04 | 27 January | After Review 1 |
+| [M07](https://github.com/ysujith728/orbit-edge-x/milestone/7) | INT-05 | 3 February | After Review 1 |
+| [M08](https://github.com/ysujith728/orbit-edge-x/milestone/8) | INT-06 | 12 February | After Review 1 |
+
+CORE-02 moved from M01 to M03 because its last check, a consented real video, is part of the 4 January run.
+
 ## Phase schedule
 
 | Dates | Parallel work | Exit gate |
@@ -45,6 +60,7 @@ flowchart LR
     C07 --> C16
     C08 --> I01
     C09 --> I01
+    I02 --> I01
     C01 --> I02[INT-02 Scheduler/UI]
     C03 --> I02
     C07[C07 Scheduling] --> I02
@@ -53,12 +69,15 @@ flowchart LR
     C06[C06 Tracking] --> I03
     C05[C05 Handover] --> I03
     C10[C10 Identity] --> I03
+    C14 --> I03
     C04 --> I04[INT-04 Edge rescue]
     C07 --> I04
     C02 --> I04
     C05 --> I04
     C11[C11 Profiles] --> I04
     C08[C08 Outbox] --> I04
+    C13 --> I04
+    C16 --> I04
     I03 --> I04
     C12[C12 Quorum] --> I05[INT-05 Recovery]
     C08 --> I05

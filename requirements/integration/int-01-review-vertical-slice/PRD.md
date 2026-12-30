@@ -2,7 +2,9 @@
 
 Owner **Sujith** · reviewer Harshith · due 2027-01-04 · SORs SOR-01,02,04,05,07,09,10,12,17 to 21
 
-This is the Review 1 system. It joins CORE-01 to CORE-09 and CORE-13 to CORE-16.
+**Review 1** · [Milestone M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) · [Issue #14](https://github.com/ysujith728/orbit-edge-x/issues/14) · Active. Physical run pending
+
+This is the Review 1 system. It joins CORE-01 to CORE-09 and CORE-13 to CORE-16, using the INT-02 server.
 
 **Example.** Two phones stream to two laptops. A teammate walks from one to the other, then stops half way on a second walk. The dashboard shows the first arrival and alerts for the second.
 
