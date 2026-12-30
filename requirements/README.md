@@ -18,12 +18,16 @@ Each standalone feature core can be developed using fixtures immediately. Later 
 | [CORE-10](core/core-10-global-association/PRD.md) | Bhavith | Sujith | 2027-01-16 | Cross-camera ephemeral identity |
 | [CORE-11](core/core-11-adaptive-profile/PRD.md) | Vignesh | Bhavith | 2027-01-16 | Adaptive quality and benchmark instrumentation |
 | [CORE-12](core/core-12-quorum-deployment/PRD.md) | Harshith | Sujith | 2027-01-23 | Replicated Head authority and repeatable deployment |
+| [CORE-13](core/core-13-phone-camera/PRD.md) | Sujith | Bhavith | 2027-01-04 | Phone cameras as live streams |
+| [CORE-14](core/core-14-missing-arrival/PRD.md) | Sujith | Bhavith | 2027-01-04 | Missing arrival alert |
+| [CORE-15](core/core-15-ask-cameras/PRD.md) | Sujith | Vignesh | 2027-01-04 | Search records on every laptop |
+| [CORE-16](core/core-16-what-if/PRD.md) | Sujith | Vignesh | 2027-01-04 | Failure rehearsal |
 
 ## Integration cores
 
 | ID | Owner | Reviewer | Due | Prerequisites |
 |---|---|---|---|---|
-| [INT-01](integration/int-01-review-vertical-slice/PRD.md) | Sujith | Harshith | 2027-01-04 | C01 + C02 + C03 + C04 |
+| [INT-01](integration/int-01-review-vertical-slice/PRD.md) | Sujith | Harshith | 2027-01-04 | C01 to C09 + C13 to C16 |
 | [INT-02](integration/int-02-cluster-scheduling-ui/PRD.md) | Vignesh | Sujith | 2027-01-20 | C01 + C03 + C07 + C09 |
 | [INT-03](integration/int-03-collaborative-tracking/PRD.md) | Bhavith | Sujith | 2027-01-22 | C02 + C06 + C10 + C05 |
 | [INT-04](integration/int-04-edge-rescue/PRD.md) | Harshith | Vignesh | 2027-01-27 | C04 + C07 + C05 + C11 + C02 + C08 (+ INT-03 hints) |

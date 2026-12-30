@@ -1,6 +1,27 @@
 # Testbed, deployment and maintenance
 
+**In short:** develop with plain Python, package the Head and broker with Docker, watch health on the live map, and update one laptop at a time. The [setup guide](../docs/SETUP.md) has every command.
+
 ## Experimental layout
+
+**Review 1 testbed.** Phones are the data sources, laptops the edge devices, and one private Wi-Fi network connects them. There is no cloud component.
+
+```mermaid
+flowchart LR
+    P1[Phone 1<br/>camera] -->|HTTP or RTSP video| A
+    P2[Phone 2<br/>camera] -->|HTTP or RTSP video| B
+    subgraph NET[Private Wi-Fi or hotspot]
+        A[Laptop A<br/>worker, Head :8765<br/>dashboard :5173]
+        B[Laptop B<br/>worker :8766]
+        C[Laptop C, optional<br/>spare worker]
+        MQ[NanoMQ :1883<br/>transport trial]
+    end
+    B -->|text records, HTTP| A
+    C -.->|text records, HTTP| A
+    A -.->|transport trial| MQ
+```
+
+**Full target layout,** including election between three laptops:
 
 ```mermaid
 flowchart LR
@@ -19,6 +40,23 @@ flowchart LR
 
 Record hardware per laptop (CPU model/cores, RAM, GPU/provider, OS, power mode, camera, IP, software versions). Minimum demo: two physical laptops for Review 1, three independent voters for failover validation; if resources are unavailable, clearly identify logical single-host agents. The Head may colocate with a worker; capacity is counted once. Cloud is optional for future archive only.
 
+## Development and maintenance plan
+
+| Step | Tool | What we do |
+|---|---|---|
+| Develop | Python, React, Git branches | One branch per module, tested alone first |
+| Test | GitHub Actions | Python 3.11 and 3.13 tests, and dashboard tests, on every pull request |
+| Package | Docker | `Dockerfile` for the Head. Runs as a normal user with a health check |
+| Deploy | Docker Compose, plain Python | Head and NanoMQ in containers. Workers run directly so they can open cameras |
+| Monitor | Live map, heartbeats | CPU, memory, queue, FPS, delay and waiting records every 2 s |
+| Update | Git tags | Stop one worker, update, restart and check the map before the next |
+| Roll back | Previous Git tag or image | Restart the old version. Waiting records stay in the outbox |
+| Back up | Copy the `runtime/` folder | It holds each laptop's outbox and search records |
+
+**Why not Kubernetes or k3s now?** k3s suits many identical Linux machines. We have 2 to 4 personal Windows laptops, and workers need direct access to cameras. Compose is enough. We will try k3s only if the Head runs on three Linux machines for election (CORE-12).
+
+**Checked on 30 December 2026:** the Head image builds and reports healthy, and both containers start together, on one Windows computer with Docker 29.5.2.
+
 ## Rollout
 
 | Stage | Action | Evidence |
@@ -32,6 +70,8 @@ Record hardware per laptop (CPU model/cores, RAM, GPU/provider, OS, power mode, 
 Start with native HTTP, isolate test ports to authorized LAN, add TLS and per-agent credentials before longer multi-user testing. Use environment variables or local configuration for tokens. Monitor process health, queue depth, resource samples and last event. Use bounded experiment logs and rotate them. Keep model artifacts and private footage out of Git. Record deployment versions, change log, backup/recovery procedure, and restore test state after experimentation.
 
 ## Failure analysis
+
+The [Review 1 failure analysis](../review-1/09-failure-analysis.md) explains each case with its test status. This table is the design summary.
 
 | Failure | Impact | Mitigation / test |
 |---|---|---|

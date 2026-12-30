@@ -46,4 +46,17 @@ On 21 December 2026, two worker subprocesses reported actual host telemetry. The
 
 The same worker can run on a second laptop through an existing, approved SSH connection. From the worker laptop, forward a free local port to the Head loopback port using `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18765:127.0.0.1:8765 <head-ssh-alias>`. Keep the dashboard on the Head and run the remote worker with `--head-port 18765`, its own persistent ID, logical endpoint port, and credentials. Check the machines' clocks before the run. Stop the remote worker after observing placement and confirm the Head reports stale membership. Then restart the worker and reconnect the browser. Record both revisions, hardware, the transport topology, event/decision IDs, and the observed timing. Keep credentials out of the evidence.
 
-Physical two-laptop evidence remains open under #15. The verified subprocess and browser tests cover the integration changes for code review.
+The two-laptop evidence below completes the physical acceptance run.
+
+## Two-laptop hotspot acceptance — 2026-12-21
+
+Sujith merged [PR #29](https://github.com/ysujith728/orbit-edge-x/pull/29). The Windows Head ran main at `2f3f3aa`, alongside worker A (20 logical cores, 15.6 GiB RAM). Worker B ran from its main checkout on a second Windows laptop (22 logical cores, 31.6 GiB RAM, Python 3.11). Its exact SHA was not recorded separately. The laptops exchanged real host telemetry over SSH on a phone hotspot using synthetic pixel frames.
+
+Use the worker-input Head and SSH commands above. Start worker A with `--fixture-backlog 6 --fixture-size 1024`. Start worker B with `--head-port 18765 --node-id laptop-b-hotspot --worker-port 8767 --samples 300`. Submit to `/v1/placement` before stopping B, after B becomes offline, and after restarting B with the same node token. Reconnect the dashboard in Live API mode.
+
+- 14:18:22 UTC. Both active, A queue 6 and B queue 0. B selected. Estimated completion 31 ms for B and 203 ms for A.
+- 14:19:47 UTC. After Ctrl+C, B was offline and rejected for `inactive_or_stale_heartbeat`. A selected.
+- 14:22:52 UTC. B rejoined, reported v1 acknowledgements and fresh telemetry, and was selected again. Decision ID `4c5f9137-32d7-47bb-a4fe-184c3f3a3c9e` matched the dashboard activity entry.
+- A fresh Edge dashboard connection recovered the same decision. Navigation plus resnapshot took 164 ms. This is browser wall time. Physical task execution latency and exact offline detection time were not measured.
+
+An initial HTTP 409 came from the worker clock being about 52 s behind. After synchronization and a subsecond adjustment, samples were accepted. For repeats, check both clocks because future timestamps are rejected. All 94 pytest tests and the 20-event starter demo passed. The raw snapshots and screenshot stay local. See [issue #15](https://github.com/ysujith728/orbit-edge-x/issues/15) for correlation IDs and the acceptance record.
