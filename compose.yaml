@@ -9,6 +9,7 @@ services:
       ORBIT_TESTBED_JOIN_TOKEN: ${ORBIT_TESTBED_JOIN_TOKEN:?set a token of at least 16 characters}
     ports: ["127.0.0.1:8765:8765"]
     extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: [records:/app/runtime]
     networks: [edge]
     restart: unless-stopped
   nanomq:
@@ -16,6 +17,8 @@ services:
     ports: ["127.0.0.1:1883:1883"]
     networks: [edge]
     restart: unless-stopped
+volumes:
+  records:
 networks:
   edge:
     ipam:
