@@ -5,6 +5,54 @@ const open = (page: Page, name: string) => page.getByRole('navigation').getByRol
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:5173', 'Access-Control-Allow-Credentials': 'true' };
 
+test('a full queue keeps one review visible and a new arrival cannot steal its draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const snapshot = fixtureSnapshot(2, Date.now());
+  const alert = snapshot.alerts[0];
+  snapshot.alerts = Array.from({ length: 100 }, (_, i) => ({
+    ...alert, id: 'event-' + i, timestamp_ms: alert.timestamp_ms - i * 1000,
+  }));
+  let stream: WebSocketRoute | undefined;
+  await page.route('**/v1/snapshot', route => route.fulfill({ json: snapshot, headers: cors }));
+  await page.routeWebSocket('**/v1/events/live', socket => { stream = socket; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  const queue = page.getByLabel('Choose alert');
+  await expect(queue.locator('option')).toHaveCount(100);
+  await expect(page.locator('.alert')).toHaveCount(1);
+  await expect(page.locator('.next-arrival')).toBeVisible();
+  await expect(page.getByLabel('Question')).toBeInViewport({ ratio: 1 });
+  await page.getByLabel('Note', { exact: true }).fill('Checking downstairs');
+  stream!.send(JSON.stringify({
+    schema_version: 1, sequence: snapshot.sequence + 1, timestamp_ms: Date.now(),
+    kind: 'alert', alert: { ...alert, id: 'incoming', timestamp_ms: Date.now() },
+  }));
+  await expect(queue.locator('option').first()).toHaveAttribute('value', 'incoming');
+  await expect(queue).toHaveValue('event-0');
+  await page.getByText('View latest open alert').click();
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('');
+  await page.getByRole('button', { name: 'Next alert' }).click();
+  await expect(page.getByLabel('Note', { exact: true })).toHaveValue('Checking downstairs');
+});
+
+test('five cameras and every route label remain separate in projector and phone layouts', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Worker count').selectOption('5');
+  await page.getByLabel('Projector size').click();
+  await expect(page.locator('.spot')).toHaveCount(5);
+  await expect(page.locator('.route-list .area')).toHaveCount(3);
+  for (const width of [1280, 1100, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 768 });
+    expect(await noSideScroll(page), String(width)).toBe(true);
+    const overlaps = await page.locator('.spot, .area').evaluateAll(items => {
+      const rects = items.map(item => item.getBoundingClientRect());
+      return rects.some((r, i) => rects.slice(0, i).some(s =>
+        r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top));
+    });
+    expect(overlaps, String(width)).toBe(false);
+  }
+});
+
 test('a blind destination flags coverage and drills down to its worker', async ({ page }, info) => {
   await page.goto('/');
   await page.getByLabel('Worker count').selectOption('2');
