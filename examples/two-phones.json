@@ -1,4 +1,14 @@
 {
+  "site": {
+    "name": "College fest, main block",
+    "cameras": [
+      {"camera_id": "phone-1", "name": "Ground floor", "x": 8, "y": 86},
+      {"camera_id": "phone-2", "name": "First floor", "x": 90, "y": 12}
+    ],
+    "hidden_areas": [
+      {"source_camera_id": "phone-1", "target_camera_id": "phone-2", "name": "Main stairs"}
+    ]
+  },
   "edges": [
     {
       "source_camera_id": "phone-1",
