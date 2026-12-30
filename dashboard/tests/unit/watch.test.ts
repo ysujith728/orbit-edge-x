@@ -19,7 +19,9 @@ describe('site map', () => {
     expect(routes(base, now)[0]).toMatchObject({ state: 'missing', area: 'Service lane' });
     const waiting = { ...base, alerts: [] };
     expect(routes(waiting, now)[0]).toMatchObject({ state: 'expected', label: 'Person due in 7 s' });
-    expect(routes(waiting, now + 8_000)[0].state).toBe('late');
+    const refreshed = { ...waiting, nodes: waiting.nodes.map(node => ({ ...node, last_seen_ms: now + 8_000 })) };
+    expect(routes(refreshed, now + 8_000)[0].state).toBe('late');
+    expect(routes(waiting, now + 8_000)[0].state).toBe('unverifiable');
   });
 
   it('stops showing an alert after someone reviews it', () => {

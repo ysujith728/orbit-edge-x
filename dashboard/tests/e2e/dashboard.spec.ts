@@ -5,6 +5,35 @@ const open = (page: Page, name: string) => page.getByRole('navigation').getByRol
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const cors = { 'Access-Control-Allow-Origin': 'http://127.0.0.1:5173', 'Access-Control-Allow-Credentials': 'true' };
 
+test('a blind destination flags coverage and drills down to its worker', async ({ page }, info) => {
+  await page.goto('/');
+  await page.getByLabel('Worker count').selectOption('2');
+  await page.getByLabel('Fixture scenario').selectOption('blind');
+  await expect(page.locator('.area-unverifiable')).toContainText('Check camera coverage');
+  await expect(page.locator('.overview')).toContainText('Routes with both feeds0 / 1');
+  await expect(page.locator('.alert-missing')).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('outage.png'), fullPage: true });
+  await page.getByRole('button', { name: /First gap/ }).click();
+  await expect(page.locator('.path-row.gap')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.details h2')).toHaveText('edge-bravo');
+});
+
+test('video assumptions change only the model and survive report refresh', async ({ page }, info) => {
+  await page.goto('/');
+  await open(page, 'Results');
+  await page.getByLabel('Continuous streams').selectOption('2');
+  await page.getByRole('slider').press('Home');
+  await expect(page.locator('.comparison').first()).toContainText('116.3 MB');
+  await expect(page.locator('.comparison').last()).toContainText('1.3 MB');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: info.outputPath('results.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Record a missed case' }).click();
+  await expect(page.locator('.results')).toContainText('8 caught, 2 missed');
+  await expect(page.locator('.comparison').first()).toContainText('116.3 MB');
+});
+
 test('the watch page says what to do and shows where', async ({ page }, info) => {
   await page.goto('/');
   await expect(page.getByText('Sample data, no real cameras')).toBeVisible();
