@@ -2,6 +2,8 @@
 
 Owner **Sujith** · reviewer Harshith · due 2026-12-24 · SORs SOR-01
 
+**Review 1** · [Milestone M01](https://github.com/ysujith728/orbit-edge-x/milestone/1) · [Issue #2](https://github.com/ysujith728/orbit-edge-x/issues/2) · Accepted
+
 ## Outcome
 
 Node registration and heartbeat registry. Deliver a runnable independently testable module, sample input/output and evidence. The first component implementation accepts fixtures regardless of peer progress.

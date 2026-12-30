@@ -1,6 +1,8 @@
 # CORE-16 — What-if failure rehearsal
 
-Owner **Sujith** · suggested reviewer Vignesh · due 2027-01-04 · SORs SOR-21 · [Issue #45](https://github.com/ysujith728/orbit-edge-x/issues/45)
+Owner **Sujith** · suggested reviewer Vignesh · due 2027-01-04 · SORs SOR-21
+
+**Review 1** · [Milestone M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) · [Issue #45](https://github.com/ysujith728/orbit-edge-x/issues/45) · Accepted
 
 ## Outcome
 

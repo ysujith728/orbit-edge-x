@@ -2,6 +2,8 @@
 
 Owner **Sujith** · reviewer Bhavith · due 2027-01-02 · SORs SOR-07
 
+**Review 1** · [Milestone M02](https://github.com/ysujith728/orbit-edge-x/milestone/2) · [Issue #6](https://github.com/ysujith728/orbit-edge-x/issues/6) · Accepted
+
 ## Outcome
 
 Topology-based handover hints. Deliver a runnable independently testable module, sample input/output and evidence. The first component implementation accepts fixtures regardless of peer progress.
