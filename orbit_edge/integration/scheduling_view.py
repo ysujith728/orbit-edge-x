@@ -5,6 +5,7 @@ from threading import RLock
 
 from orbit_edge.cluster.models import Heartbeat, NodeRegistration, SessionRequest
 from orbit_edge.cluster.registry import ClusterRegistry, ConflictError
+from orbit_edge.handover.models import HandoverHint
 from orbit_edge.scheduler.models import (
     Alternative,
     PlacementRequest,
@@ -149,51 +150,63 @@ class SchedulingView:
         with self._lock:
             self._samples.pop(node_id, None)
 
+    def _workers(self) -> tuple[list[Worker], list[Alternative]]:
+        """Scheduler inputs for usable nodes, and a reason for each unusable one."""
+        workers = []
+        missing = []
+        for node_id, node in self._nodes.items():
+            history = self._samples.get(node_id)
+            if not node["schedulable"]:
+                missing.append(
+                    Alternative(
+                        node_id=node_id, reason="inactive_or_stale_heartbeat"
+                    )
+                )
+                continue
+            if not history or history[-1].inference_ms is None:
+                missing.append(
+                    Alternative(
+                        node_id=node_id,
+                        reason="missing_telemetry_or_inference_timing",
+                    )
+                )
+                continue
+            worker = Worker(
+                node_id=node_id,
+                heartbeat_ms=node["last_seen_ms"],
+                active=node["schedulable"],
+                draining=node["status"] == "draining",
+                providers=node["capabilities"]["providers"],
+                models=node["capabilities"]["models"],
+                cameras=node["cameras"],
+                history=tuple(self._reading(sample) for sample in history),
+                inference_ms=max(1, round(history[-1].inference_ms)),
+                rtt_ms=round(history[-1].rtt_ms)
+                if history[-1].rtt_ms is not None
+                else None,
+            )
+            workers.append(worker)
+        return workers, missing
+
     def schedule(
-        self, task: Task, now_ms: int, *, leader_epoch: int, assignment_epoch: int
+        self,
+        task: Task,
+        now_ms: int,
+        *,
+        leader_epoch: int,
+        assignment_epoch: int,
+        hint: HandoverHint | None = None,
     ):
         with self._lock:
             self._refresh(now_ms)
-            workers = []
-            missing = []
-            for node_id, node in self._nodes.items():
-                history = self._samples.get(node_id)
-                if not node["schedulable"]:
-                    missing.append(
-                        Alternative(
-                            node_id=node_id, reason="inactive_or_stale_heartbeat"
-                        )
-                    )
-                    continue
-                if not history or history[-1].inference_ms is None:
-                    missing.append(
-                        Alternative(
-                            node_id=node_id,
-                            reason="missing_telemetry_or_inference_timing",
-                        )
-                    )
-                    continue
-                worker = Worker(
-                    node_id=node_id,
-                    heartbeat_ms=node["last_seen_ms"],
-                    active=node["schedulable"],
-                    draining=node["status"] == "draining",
-                    providers=node["capabilities"]["providers"],
-                    models=node["capabilities"]["models"],
-                    cameras=node["cameras"],
-                    history=tuple(self._reading(sample) for sample in history),
-                    inference_ms=max(1, round(history[-1].inference_ms)),
-                    rtt_ms=round(history[-1].rtt_ms)
-                    if history[-1].rtt_ms is not None
-                    else None,
-                )
-                workers.append(worker)
+            workers, missing = self._workers()
             request = PlacementRequest(
                 task=task,
                 now_ms=now_ms,
                 workers=workers,
                 leader_epoch=leader_epoch,
                 assignment_epoch=assignment_epoch,
+                hint=hint,
             )
             decision = place(request, self.reservations)
             alternatives = tuple(
