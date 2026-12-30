@@ -80,7 +80,7 @@ main { flex: 1; width: 100%; max-width: 1680px; margin: 0 auto; padding: 22px cl
 .area strong, .area span { display: block; }
 .area span { color: var(--soft); }
 .area-quiet span { display: none; }
-.area-expected, .area-late { border-color: var(--predict); }
+.area-expected, .area-late { border-color: var(--predict); transform: translate(-50%, 24px); }
 .area-expected span, .area-late span { color: var(--predict-ink); font-weight: 600; }
 .area-missing { background: var(--bad); border-color: var(--bad); color: #fff; font-size: 15px; z-index: 3; }
 :root[data-theme='dark'] .area-missing { color: #250805; }
