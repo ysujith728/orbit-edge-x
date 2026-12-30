@@ -10,6 +10,9 @@
 | Resource prediction/scheduling | forecast MAE, p95 decision latency, task completion, missed deadline ratio | throughput, latency under overload, resource balance |
 | Adaptation/offload | transfer bytes/time, profile changes, remote success rate, quality | latency/throughput vs quality, CPU/RAM, traffic |
 | Offline/recovery | unique deliveries after replay, duplicate/retry counts, election and reconnect latency | availability, service interruption, data loss |
+| Missing arrival | missed alerts, false alerts, alert delay, unverifiable count | people who needed checking and were reported |
+| Edge search | correct matches, answer time, bytes returned, laptops that answered | time to find a lost item |
+| What-if rehearsal | predicted destination compared with the real one | cameras covered after a failure |
 | Dashboard | update latency and reconnect/resnapshot time | operator visibility during failures |
 
 ## Definitions
@@ -34,6 +37,14 @@ Use same clip(s), frame resolution/rate, duration, device count, model checksums
 5. Ablation: remove handover context; remove quality adaptation; disable offload.
 
 Pilot with 3 × 60-second trials per available setting after warm-up. Randomize run order when possible; run at 1, 2, 3, 4 workers. Record run-level values, median and spread, plus aggregate p95 where raw samples retained. Avoid combining synthetic and physical runs. Report missing conditions and failures. Do not use starter payload comparison as an actual network bandwidth measurement.
+
+## Missing arrival trial
+
+1. Place two phones with a hidden gap between them. Time 10 normal walks to set the waiting time.
+2. Do 20 labelled walks in random order: 10 arrive, 5 turn back or stop, and 5 happen while phone 2 is switched off.
+3. Record the expected and reported result of each walk.
+4. Compare with a plain timer that does not check whether the camera was working.
+5. Report missed alerts, false alerts and "could not be checked" separately. With 20 walks, give counts rather than broad percentages.
 
 ## Run manifest
 
