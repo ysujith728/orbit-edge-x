@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity as ActivityIcon, Bell, BellOff, GitBranch, Maximize, Moon, Network, RefreshCw, Server, Sun, WifiOff,
+  ChartColumn, Eye, ArrowDown, CircleCheck, TriangleAlert, Route,
 } from 'lucide-react';
 import { type Activity, type History, type NodeState, type Snapshot } from './contracts';
 import { CpuChart } from './Charts';
@@ -28,6 +29,7 @@ const scenarios: { value: FixtureScenario; label: string }[] = [
   { value: 'disconnect', label: 'Connection loss' },
 ];
 const pages = [['watch', 'Watch'], ['system', 'System'], ['results', 'Results']] as const;
+const pageIcons = { watch: Eye, system: Server, results: ChartColumn };
 type Page = (typeof pages)[number][0];
 
 function useMonitor(source: DashboardSource): MonitorState {
@@ -86,7 +88,10 @@ export function headline(snapshot: Snapshot, now: number, data = coverage(snapsh
   const health = gap ? `${gap.name} · ${gap.reason}. ${gap.areas.join(' · ')}` : 'No open missing-arrival alerts.';
   if (open.length) {
     const area = open[0].hidden_area;
-    return { tone: 'bad', title: open.length === 1 ? (area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.') : `${open.length} arrivals need checking.`, detail: 'Verify the location with a volunteer, then record the outcome.' };
+    const title = area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.';
+    const detail = open.length === 1 ? 'Verify the location with a volunteer, then record the outcome.'
+      : `${open.length} open alerts in recent history. Showing the latest location.`;
+    return { tone: 'bad', title, detail };
   }
   if (!snapshot.nodes.length) return { tone: 'warn', title: 'Waiting for laptops to join.', detail: 'Start a worker on each laptop.' };
   if (!data.head) return { tone: 'warn', title: 'Coordination unavailable.', detail: 'Check the Head before relying on arrival alerts.' };
@@ -94,7 +99,11 @@ export function headline(snapshot: Snapshot, now: number, data = coverage(snapsh
   if (gap || data.active < snapshot.nodes.length) return { tone: 'warn', title: 'Check site coverage.', detail: gap ? health : 'Check inactive workers on System.' };
   if (!data.total) return { tone: 'warn', title: 'No routes configured.', detail: 'Arrival checks need a route between two cameras.' };
   const due = routes(snapshot, now).filter((route) => route.state === 'expected' || route.state === 'late');
-  if (due.length) return { tone: 'expected', title: `Someone is on the way to ${due[0].to.name}.`, detail: health };
+  if (due.length) return {
+    tone: 'expected',
+    title: due[0].state === 'late' ? `Waiting for arrival at ${due[0].to.name}.` : `Someone is on the way to ${due[0].to.name}.`,
+    detail: due[0].state === 'late' ? 'The estimated arrival time has passed. The check is still in progress.' : health,
+  };
   return { tone: 'good', title: 'All clear.', detail: health };
 }
 
@@ -159,6 +168,7 @@ export default function App() {
   const data = snapshot && coverage(snapshot, now);
   const summary = snapshot && data && headline(snapshot, now, data);
   const paused = state.connection !== 'connected';
+  const SummaryIcon = paused ? WifiOff : summary?.tone === 'good' ? CircleCheck : summary?.tone === 'expected' ? Route : TriangleAlert;
   const origin = mode === 'fixture' ? 'Sample' : snapshot?.camera_health.some(h => h.kind === 'synthetic') ? 'Generated input' : 'Head feed';
   const open = snapshot?.alerts.filter((alert) => alert.status === 'missing' && !alert.review) ?? [];
 
@@ -187,10 +197,15 @@ export default function App() {
   return <div className="app">
     <header className="top">
       <div className="brand"><Network size={22} aria-hidden="true" /><strong>ORBIT-EDGE X</strong></div>
-      <nav aria-label="Pages">{pages.map(([id, label]) => <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); window.scrollTo(0, 0); }}>
-        {label}{id === 'watch' && open.length > 0 && <b aria-label={`${open.length} open alerts`}>{open.length}</b>}</button>)}</nav>
+      <nav aria-label="Pages">{pages.map(([id, label]) => {
+        const Icon = pageIcons[id];
+        return <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); window.scrollTo(0, 0); }}>
+          <Icon size={16} aria-hidden="true" />{label}{id === 'watch' && open.length > 0 && <b aria-label={`${open.length} open alerts`}>{open.length}</b>}
+        </button>;
+      })}</nav>
       <div className="tools">
-        <span className="input-kind">{origin}</span><span className="link-state"><Status value={state.connection} /></span>
+        <button className="input-kind" aria-label={`Data source: ${origin}. Change source`} onClick={() => document.getElementById('source')?.focus()}>{origin}<ArrowDown size={13} /></button>
+        <span className="link-state"><Status value={state.connection} /></span>
         <button className="icon" aria-pressed={sound === 'on'} aria-label="Alert sound" title="Alert sound" onClick={() => { if (sound !== 'on') beep(); setSound(sound === 'on' ? 'off' : 'on'); }}>{sound === 'on' ? <Bell size={18} /> : <BellOff size={18} />}</button>
         <button className="icon" aria-pressed={projector === 'on'} aria-label="Projector size" title="Projector size" onClick={() => setProjector(projector === 'on' ? 'off' : 'on')}><Maximize size={18} /></button>
         <button className="icon" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
@@ -199,8 +214,9 @@ export default function App() {
     <main>
       {state.message && <div className="notice connection-alert" role="status"><WifiOff size={18} /> {state.message}. Trying again.</div>}
       {!snapshot || !summary || !data ? <section className="panel waiting"><h1>Waiting for the Head</h1><p>{mode === 'live' ? `No answer yet from ${apiUrl}. Check that the Head is running.` : 'Loading sample data.'}</p></section> : <>
-        <div className={`headline headline-${paused ? 'warn' : summary.tone}`} role="status">
-          <div><h1>{paused ? 'Updates paused. Check the Head.' : summary.title}</h1>
+        <div className={`headline headline-${paused ? 'warn' : summary.tone}`}>
+          <SummaryIcon size={21} aria-hidden="true" />
+          <div role="status"><h1>{paused ? 'Updates paused. Check the Head.' : summary.title}</h1>
             <p>{paused ? 'Last known state only. Waiting for a fresh snapshot.' : summary.detail}</p></div>
           <time dateTime={new Date(snapshot.timestamp_ms).toISOString()}>Last update <b>{clock(snapshot.timestamp_ms)}</b></time>
         </div>
@@ -216,7 +232,7 @@ export default function App() {
         {page === 'results' && <Results source={source} snapshot={snapshot} />}
       </>}
     </main>
-    <footer className="source" aria-label="Data source">
+    <footer id="source" className="source" tabIndex={-1} aria-label="Data source">
       <ActivityIcon size={16} aria-hidden="true" /><span className={`mode mode-${mode}`}>{mode === 'fixture' ? 'Sample data, no real cameras' : 'Live data'}</span>
       <div className="switch" role="group" aria-label="Source"><button aria-pressed={mode === 'fixture'} onClick={() => setMode('fixture')}>Sample</button><button aria-pressed={mode === 'live'} onClick={() => setMode('live')}>Live</button></div>
       {mode === 'fixture' ? <><label>Laptops <select aria-label="Worker count" value={count} onChange={(event) => setCount(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></label>

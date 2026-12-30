@@ -31,6 +31,10 @@ Open http://127.0.0.1:5173. It starts with **sample data**, clearly labelled. Th
 
 ## Trace a coverage gap
 
+Watch shows one review at a time. Use the time and location selector or arrows to browse recent alerts. Entering a note pins the selected alert so an incoming event cannot take its place. **View latest open alert** returns to the newest pending review. Drafts are temporary and stay with their alert while you browse the queue on Watch. Submit the review before changing pages or data sources.
+
+An open alert and a new arrival prediction can share the same route. The red area marks the unresolved check, while the violet countdown refers to the next arrival. Larger sites list route details below the camera positions. Use the source button in the header to reach the connection controls.
+
 Choose **2 laptops** and **Camera outage** in Sample mode. Both workers stay active while one feed fails. The route loses coverage. **First gap** focuses the affected path. Select it to inspect the worker on System and run a read-only failure rehearsal. If no worker has joined there is nothing to inspect yet.
 
 Verified feeds require a matching live stream and a fresh active worker. A route needs both endpoints. These checks say nothing about detector accuracy or who arrived. The coverage list includes cameras named in the layout even if they have never joined. On a disconnect the headline marks the display as last known and the summary pauses.

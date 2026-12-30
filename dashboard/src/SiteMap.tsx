@@ -1,4 +1,4 @@
-import { Camera, CameraOff } from 'lucide-react';
+import { Camera, CameraOff, MapPin } from 'lucide-react';
 import { type Alert, type Snapshot } from './contracts';
 import { cameraStatus } from './ui';
 
@@ -6,6 +6,7 @@ export interface Place { camera_id: string; name: string; x: number; y: number }
 export type RouteState = 'quiet' | 'expected' | 'late' | 'missing' | 'unverifiable';
 export interface RouteView {
   id: string; from: Place; to: Place; area: string; state: RouteState; label: string; progress: number | null;
+  next?: string;
 }
 
 /** Cameras without a position are spread along the middle, so any setup is usable. */
@@ -33,19 +34,23 @@ export function routes(snapshot: Snapshot, now: number): RouteView[] {
     const alerts = snapshot.alerts.filter((entry) => openAlert(entry) && between({ source: entry.source_camera_id, target: entry.target_camera_id }));
     const alert = alerts.find(entry => entry.status === 'missing') ?? alerts[0];
     const base = { id: `${route.source}>${route.target}`, from, to, area: route.hidden_area ?? 'No camera here' };
-    if (alert?.status === 'missing') return [{ ...base, state: 'missing' as const, label: 'Not arrived. Check here', progress: null }];
-    if (waiting && [route.source, route.target].some(id => {
+    const blind = [route.source, route.target].some(id => {
       const camera = snapshot.cameras.find(c => c.camera_id === id);
       return !camera || cameraStatus(camera, snapshot, now) !== 'active';
-    })) return [{ ...base, state: 'unverifiable', label: 'Check camera coverage', progress: null }];
-    if (waiting) {
+    });
+    const missing = alert?.status === 'missing';
+    if (waiting && !blind) {
       const left = waiting.expected_at_ms! - now;
+      const prediction = left > 0 ? `Person due in ${Math.ceil(left / 1000)} s` : 'Person overdue';
+      const progress = Math.max(0.05, Math.min(0.95, 1 - left / Math.max(1, route.max_ms)));
+      if (missing) return [{ ...base, state: 'missing', label: 'Check this area', next: prediction, progress }];
       return [{
         ...base, state: left > 0 ? 'expected' as const : 'late' as const,
-        label: left > 0 ? `Person due in ${Math.ceil(left / 1000)} s` : 'Person overdue',
-        progress: Math.max(0.05, Math.min(0.95, 1 - left / route.max_ms)),
+        label: prediction, progress,
       }];
     }
+    if (missing) return [{ ...base, state: 'missing', label: 'Check this area', progress: null }];
+    if (blind) return [{ ...base, state: 'unverifiable', label: 'Check camera coverage', progress: null }];
     if (alert) return [{ ...base, state: 'unverifiable' as const, label: 'Could not be checked', progress: null }];
     return [{ ...base, state: 'quiet' as const, label: 'Quiet', progress: null }];
   });
@@ -64,9 +69,21 @@ export function cameraText(snapshot: Snapshot, cameraId: string, status: string)
 
 export function SiteMap({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   const paths = routes(snapshot, now);
-  return <section className="panel site" aria-label="Site map">
-    <header className="panel-head"><div><h2>{snapshot.site?.name ?? 'Site map'}</h2>
-      <p>Striped paths are places no camera can see.</p></div><span className="map-key">Site map</span></header>
+  const cameras = places(snapshot);
+  const compact = cameras.length > 2 || paths.length > 1;
+  const crowded = cameras.length > 5 || cameras.some((p, i) => cameras.slice(0, i).some(q =>
+    Math.abs(p.x - q.x) < 36 && Math.abs(p.y - q.y) < 40));
+  const legend = paths.map(({ id, from, to, area, state, label, next }) =>
+    <div key={id} className={`area area-${state}`}
+      style={{ left: `${(from.x + to.x) / 2}%`, top: `${(from.y + to.y) / 2}%` }}>
+      <strong>{area}</strong>
+      {(compact || crowded) && <small>{from.name} → {to.name}</small>}
+      <span>{label}</span>
+      {next && <small className="next-arrival">Next · {next}</small>}
+    </div>);
+  return <section className={`panel site${compact ? ' compact-map' : ''}${crowded ? ' grid-map' : ''}`} aria-label="Site map">
+    <header className="panel-head"><h2><MapPin size={17} /> {snapshot.site?.name ?? 'Site map'}</h2>
+      <span className="map-key">Site map</span></header>
     <div className="site-body"><div className="site-map">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {paths.map(({ id, from, to, state }) => <g key={id} className={`route route-${state}`}>
@@ -76,9 +93,8 @@ export function SiteMap({ snapshot, now }: { snapshot: Snapshot; now: number }) 
       </svg>
       {paths.map(({ id, from, to, progress }) => progress !== null && <span key={id} className="walker" aria-hidden="true"
         style={{ left: `${from.x + (to.x - from.x) * progress}%`, top: `${from.y + (to.y - from.y) * progress}%` }} />)}
-      {paths.map(({ id, from, to, area, state, label }) => <div key={id} className={`area area-${state}`}
-        style={{ left: `${(from.x + to.x) / 2}%`, top: `${(from.y + to.y) / 2}%` }}><strong>{area}</strong><span>{label}</span></div>)}
-      {places(snapshot).map((place) => {
+      {!compact && !crowded && legend}
+      {cameras.map((place) => {
         const camera = snapshot.cameras.find((entry) => entry.camera_id === place.camera_id)!;
         const status = cameraStatus(camera, snapshot, now);
         const health = snapshot.camera_health.find((entry) => entry.camera_id === place.camera_id);
@@ -90,5 +106,7 @@ export function SiteMap({ snapshot, now }: { snapshot: Snapshot; now: number }) 
       })}
       {!snapshot.cameras.length && <div className="empty">No cameras have joined yet.</div>}
     </div></div>
+    {(compact || crowded) && legend.length > 0 && <div className="route-list">{legend}</div>}
+    <div className="route-key"><span>Blind area</span><span>Predicted arrival</span><span>Check now</span></div>
   </section>;
 }
