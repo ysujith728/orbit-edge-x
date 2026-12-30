@@ -16,6 +16,7 @@ import psutil
 
 from orbit_edge.analytics.tracking import DetectionFrame, LocalTracker
 from orbit_edge.handover.models import TrackEvent
+from orbit_edge.pacing import Pace, PaceConfig, Pacer
 from orbit_edge.reliability.outbox import DurableOutbox, OutboxConfig
 from orbit_edge.search import SightingIndex
 from orbit_edge.search.colour import dominant_colour
@@ -25,6 +26,7 @@ from src.edge_ai.inference import InferenceRunner
 from src.resource_management.runtime import WorkloadMetrics, periodic_samples
 
 HTTP_TIMEOUT_S = 3
+WAKE_POLL_S = 0.5
 # The Head may be away for longer than the default five attempts allow, so
 # events are only attempted while it answers and are kept until the size limit.
 OUTBOX = OutboxConfig(max_attempts=1_000_000, max_delay_ms=2_000)
@@ -66,13 +68,11 @@ class EdgeWorker:
         host: str = "127.0.0.1",
         advertise: str | None = None,
         port: int = 0,
-        max_fps: float = 5,
+        pace: PaceConfig | None = None,
         synthetic: bool = False,
     ) -> None:
         if not cameras:
             raise ValueError("a worker needs at least one camera")
-        if max_fps <= 0:
-            raise ValueError("max_fps must be positive")
         self.node_id = node_id
         self.head_url = head_url.rstrip("/")
         self.cameras = dict(cameras)
@@ -88,7 +88,13 @@ class EdgeWorker:
         self._detector_lock = Lock()
         self._waiting = 0
         self._waiting_lock = Lock()
-        self._period_s = 1 / max_fps
+        config = pace or PaceConfig()
+        self._pacers = {camera_id: Pacer(config) for camera_id in self.cameras}
+        self._paces = {
+            camera_id: Pace("on_guard", config.active_fps) for camera_id in self.cameras
+        }
+        self._nudges = {camera_id: Event() for camera_id in self.cameras}
+        self._analysed = dict.fromkeys(self.cameras, 0)
         self._session: str | None = None
         self._stop = Event()
         self._online = Event()
@@ -105,6 +111,7 @@ class EdgeWorker:
             Thread(target=self._server.serve_forever, daemon=True),
             Thread(target=self._report, daemon=True),
             Thread(target=self._deliver, daemon=True),
+            Thread(target=self._listen, daemon=True),
             *(
                 Thread(target=self._watch, args=(camera_id, source), daemon=True)
                 for camera_id, (source, _) in self.cameras.items()
@@ -218,6 +225,9 @@ class EdgeWorker:
                 "frames_received": stats.frames_received,
                 "frames_skipped": stats.frames_skipped,
                 "reconnects": stats.reconnects,
+                "pace": self._paces[camera_id].state,
+                "target_fps": self._paces[camera_id].fps,
+                "analysed": self._analysed[camera_id],
             })
         self._post(
             "/v1/streams",
@@ -229,6 +239,25 @@ class EdgeWorker:
             },
             self._node_token,
         )
+
+    def _listen(self) -> None:
+        """Ask often whether someone is expected, so a camera wakes in time."""
+        while not self._stop.wait(WAKE_POLL_S):
+            session = self._session
+            if session is None or not self._online.is_set():
+                continue
+            try:
+                reply = self._post(
+                    "/v1/wake",
+                    {"node_id": self.node_id, "session_id": session},
+                    self._node_token,
+                )
+                for item in reply["wake"]:
+                    pacer = self._pacers.get(item["camera_id"])
+                    if pacer and pacer.wake(item["until_ms"]):
+                        self._nudges[item["camera_id"]].set()
+            except (OSError, ValueError, KeyError, TypeError):
+                continue  # The health report decides whether the Head is away.
 
     def _send_event(self, payload: dict) -> dict:
         if self._session is None:
@@ -257,7 +286,7 @@ class EdgeWorker:
             self.node_id, source, self._detector, synthetic=self.synthetic
         )
         tracker = LocalTracker()
-        analysed = 0
+        pacer, nudge = self._pacers[camera_id], self._nudges[camera_id]
         while not self._stop.is_set():
             started = time.monotonic()
             frame = source.read(0.5)
@@ -269,12 +298,17 @@ class EdgeWorker:
                     self._count_waiting(-1)
                     detected = runner.infer_frame(frame)
                     self._inference_ms = runner.last_inference_ms
-                analysed += 1
-                self._track(tracker, frame, detected, analysed)
+                self._analysed[camera_id] += 1
+                self._track(tracker, frame, detected, self._analysed[camera_id])
+                if detected.detections:
+                    pacer.saw_something(self.clock.now_ms())
                 self.camera_errors.pop(camera_id, None)
             except Exception as error:  # noqa: BLE001 - one bad frame must not stop a camera
                 self.camera_errors[camera_id] = type(error).__name__
-            self._stop.wait(max(0.0, self._period_s - (time.monotonic() - started)))
+            pace = pacer.decide(self.clock.now_ms(), head_reachable=self.head_reachable)
+            self._paces[camera_id] = pace
+            nudge.wait(max(0.0, 1 / pace.fps - (time.monotonic() - started)))
+            nudge.clear()
 
     def _count_waiting(self, change: int) -> None:
         """Frames that are ready but waiting for the shared detector."""
@@ -329,6 +363,8 @@ class EdgeWorker:
             "rtt_ms": self._rtt_ms,
             "clock_offset_ms": round(self.clock.offset_ms, 1),
             "errors": dict(self.camera_errors),
+            "analysed": dict(self._analysed),
+            "pace": {camera_id: pace.state for camera_id, pace in self._paces.items()},
             "cameras": {
                 camera_id: vars(source.stats()) for camera_id, (source, _) in self.cameras.items()
             },
@@ -336,6 +372,8 @@ class EdgeWorker:
 
     def stop(self) -> None:
         self._stop.set()
+        for nudge in self._nudges.values():
+            nudge.set()
         self._server.shutdown()
         self._server.server_close()
         for source, _ in self.cameras.values():
