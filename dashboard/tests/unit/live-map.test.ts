@@ -30,6 +30,12 @@ describe('live map contract', () => {
     expect(state.alerts.filter((alert) => alert.id === 'a').map((alert) => alert.status)).toEqual(['arrived_late']);
   });
 
+  it('stays in step when the Head sends camera health', () => {
+    const start = fixtureSnapshot(2, now);
+    const next = applyDelta(start, parseDelta({ schema_version: 1, timestamp_ms: now, sequence: 4, kind: 'camera_health', cameras: [] }));
+    expect(next).toMatchObject({ sequence: 4, nodes: start.nodes, links: start.links });
+  });
+
   it('rejects unknown link states', () => {
     expect(() => parseDelta({
       schema_version: 1, sequence: 1, timestamp_ms: now, kind: 'links', links: [{ ...stream, status: 'perfect' }],

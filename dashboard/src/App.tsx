@@ -1,30 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity as ActivityIcon, Bell, BellOff, GitBranch, Maximize, Moon, Network, RefreshCw, Server, Sun, WifiOff,
+  Activity as ActivityIcon, ArrowRightLeft, BellRing, Camera, CircleDot, Cpu, GitBranch,
+  HardDrive, LayoutGrid, Network, RefreshCw, Server, ShieldCheck, TimerReset,
+  TriangleAlert, Wifi, WifiOff,
 } from 'lucide-react';
-import { type Activity, type History, type NodeState, type Snapshot } from './contracts';
-import { CpuChart } from './Charts';
+import { type Activity, type Connection, type NodeState, type Snapshot } from './contracts';
 import { fixtureSource, type FixtureScenario } from './fixture';
-import { ago, clock } from './format';
-import { LiveMap } from './LiveMap';
 import { monitor, type MonitorState } from './monitor';
-import { Alerts, AskPanel, WhatIf } from './Operator';
-import { Results } from './Results';
-import { routes, SiteMap } from './SiteMap';
 import { liveSource, type DashboardSource } from './source';
+import { LiveMap } from './LiveMap';
+import { Alerts, AskPanel, WhatIf } from './Operator';
 import { displayStatus, telemetryStale } from './state';
-import { cameraStatus, Status } from './ui';
+import { Meter, Status } from './ui';
 import './styles.css';
 
 const EMPTY: MonitorState = { connection: 'connecting', snapshot: null, message: null };
-const DEV_PORT = '5173';
-const scenarios: { value: FixtureScenario; label: string }[] = [
-  { value: 'normal', label: 'Typical day' }, { value: 'no-leader', label: 'No Head' },
-  { value: 'stale', label: 'Silent laptop' }, { value: 'gap', label: 'Missing update' },
+const scenarioOptions: { value: FixtureScenario; label: string }[] = [
+  { value: 'normal', label: 'Normal cluster' },
+  { value: 'no-leader', label: 'No active leader' },
+  { value: 'stale', label: 'Stale node' },
+  { value: 'gap', label: 'Sequence gap' },
   { value: 'disconnect', label: 'Connection loss' },
 ];
-const pages = [['watch', 'Watch'], ['system', 'System'], ['results', 'Results']] as const;
-type Page = (typeof pages)[number][0];
 
 function useMonitor(source: DashboardSource): MonitorState {
   const [view, setView] = useState<{ source: DashboardSource; state: MonitorState }>({ source, state: EMPTY });
@@ -35,175 +32,151 @@ function useMonitor(source: DashboardSource): MonitorState {
 function useNow(): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 500);
+    const id = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(id);
   }, []);
   return now;
 }
 
-function useHistory(source: DashboardSource, enabled: boolean): History {
-  const [history, setHistory] = useState<History>({});
-  useEffect(() => {
-    setHistory({});
-    if (!enabled) return;
-    let current = true;
-    const load = () => source.history().then((value) => { if (current) setHistory(value); }, () => undefined);
-    void load();
-    const id = setInterval(load, 2_000);
-    return () => { current = false; clearInterval(id); };
-  }, [source, enabled]);
-  return history;
+function timeLabel(ms: number): string {
+  const date = new Date(ms);
+  const today = new Date().toISOString().slice(0, 10);
+  const day = date.toISOString().slice(0, 10);
+  const prefix = day === today ? '' : day + ' ';
+  return prefix + new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'UTC',
+  }).format(ms) + ' UTC';
 }
 
-/** Remember a display choice on this computer. Storage may be blocked. */
-function usePreference(name: string, initial: string): [string, (value: string) => void] {
-  const [value, setValue] = useState(() => { try { return localStorage.getItem(name) ?? initial; } catch { return initial; } });
-  return [value, (next) => { setValue(next); try { localStorage.setItem(name, next); } catch { /* keep for this visit */ } }];
+function bytes(value: number | null): string {
+  return value === null ? 'Unavailable' : `${(value / 1_000_000_000).toFixed(1)} GB`;
 }
 
-function beep() {
-  try {
-    const audio = new AudioContext();
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    tone.connect(volume).connect(audio.destination);
-    tone.frequency.value = 660;
-    volume.gain.setValueAtTime(0.15, audio.currentTime);
-    volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.5);
-    tone.start();
-    tone.stop(audio.currentTime + 0.5);
-    tone.onended = () => void audio.close();
-  } catch { /* the alert is still shown on screen */ }
+function ConnectionBadge({ value }: { value: Connection }) {
+  return <Status value={value} />;
 }
 
-export function headline(snapshot: Snapshot, now: number): { tone: 'good' | 'expected' | 'warn' | 'bad'; title: string; detail: string } {
-  const open = snapshot.alerts.filter((alert) => alert.status === 'missing' && !alert.review);
-  const laptops = snapshot.nodes.filter((node) => displayStatus(node, now) === 'active').length;
-  const cameras = snapshot.cameras.filter((camera) => cameraStatus(camera, snapshot, now) === 'active').length;
-  const health = `${laptops} of ${snapshot.nodes.length} laptops and ${cameras} of ${snapshot.cameras.length} cameras are working.`;
-  if (open.length) {
-    const area = open[0].hidden_area;
-    return { tone: 'bad', title: open.length === 1 ? (area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.') : `${open.length} people did not arrive. Please check.`, detail: health };
-  }
-  if (!snapshot.nodes.length) return { tone: 'warn', title: 'Waiting for laptops to join.', detail: 'Start a worker on each laptop.' };
-  if (laptops < snapshot.nodes.length || cameras < snapshot.cameras.length) return { tone: 'warn', title: 'Part of the site is not being watched.', detail: health };
-  const due = routes(snapshot, now).filter((route) => route.state === 'expected' || route.state === 'late');
-  if (due.length) return { tone: 'expected', title: `Someone is on the way to ${due[0].to.name}.`, detail: health };
-  return { tone: 'good', title: 'All clear.', detail: health };
+function Metric({ label, value, subtitle, icon }: {
+  label: string; value: string | number; subtitle: string; icon: React.ReactNode;
+}) {
+  return <section className="metric">
+    <div className="metric-title">{label}<span className="metric-icon">{icon}</span></div>
+    <div className="metric-value">{value}</div>
+    <div className="metric-caption">{subtitle}</div>
+  </section>;
 }
 
-function NodeDetail({ node, now, source, history }: { node: NodeState | undefined; now: number; source: DashboardSource; history: History }) {
-  if (!node) return <section className="panel details"><div className="empty">Choose a laptop on the map.</div></section>;
+function NodeDetail({ node, now, source }: { node: NodeState | undefined; now: number; source: DashboardSource }) {
+  if (!node) return <section className="panel details"><header className="panel-head"><h2>Node details</h2></header><div className="empty">Select a registered worker.</div></section>;
   const stale = telemetryStale(node, now);
-  const memory = node.telemetry?.available_memory_bytes ?? null;
-  const facts: [string, string][] = [
-    ['Free memory', memory === null ? 'Unavailable' : `${(memory / 1e9).toFixed(1)} GB`],
-    ['Pictures waiting', String(node.telemetry?.queue_depth ?? 'Unavailable')],
-    ['Processor cores', String(node.capabilities.cpu_cores ?? 'Unavailable')],
-    ['GPU', node.telemetry?.gpu_pct == null ? 'Unavailable' : `${Math.round(node.telemetry.gpu_pct)}%`],
-    ['Detector', node.capabilities.models.join(', ') || 'Unavailable'],
-    ['Last heartbeat', ago(node.last_seen_ms, now)],
-  ];
+  const status = displayStatus(node, now);
+  const canSchedule = status === 'active' && node.schedulable;
   return <section className="panel details">
-    <header className="panel-head"><div><h2>{node.node_id}</h2><p>{node.endpoint}</p></div><Status value={displayStatus(node, now)} /></header>
+    <header className="panel-head"><div><h2><Server size={18} /> Node details</h2><p>Selected worker</p></div><Status value={status} /></header>
     <div className="detail-body">
-      <CpuChart rows={history[node.node_id] ?? []} name={node.node_id} />
-      <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-      {stale && <p className="notice">The latest reading is old.</p>}
+      <h3>{node.node_id}</h3><p className="endpoint">{node.endpoint}</p>
+      <div className="detail-tags">{node.capabilities.providers.map((provider) => <span key={provider} className="tag">{provider.toUpperCase()}</span>)}<span className={`tag ${canSchedule ? 'tag-active' : 'tag-inactive'}`}>{canSchedule ? 'Schedulable' : 'Not schedulable'}</span></div>
+      <div className="detail-rule" />
+      <Meter label="CPU utilization" value={node.telemetry?.cpu_pct ?? null} stale={stale} />
+      <Meter label="GPU utilization" value={node.telemetry?.gpu_pct ?? null} stale={stale} />
+      <dl className="detail-list">
+        <div><dt><Cpu size={15} /> Logical cores</dt><dd>{node.capabilities.cpu_cores ?? 'Unavailable'}</dd></div>
+        <div><dt><HardDrive size={15} /> RAM available</dt><dd>{bytes(node.telemetry?.available_memory_bytes ?? null)}{stale && <small> · stale</small>}</dd></div>
+        <div><dt><LayoutGrid size={15} /> Queue depth</dt><dd>{node.telemetry?.queue_depth ?? 'Unavailable'}</dd></div>
+        <div><dt><TimerReset size={15} /> Last heartbeat</dt><dd>{timeLabel(node.last_seen_ms)}</dd></div>
+        <div><dt><ActivityIcon size={15} /> Telemetry sample</dt><dd>{node.telemetry ? timeLabel(node.telemetry.timestamp_ms) : 'Unavailable'}</dd></div>
+      </dl>
+      {stale && <p className="notice"><TriangleAlert size={15} /> Latest resource sample is stale.</p>}
       <WhatIf source={source} node={node.node_id} />
     </div>
   </section>;
 }
 
 function Timeline({ snapshot }: { snapshot: Snapshot }) {
-  const [filter, setFilter] = useState<'all' | Activity['kind']>('all');
-  const events = snapshot.activity.filter((entry) => filter === 'all' || entry.kind === filter);
+  const [filter, setFilter] = useState<'all' | 'decision' | 'recovery' | 'membership'>('all');
+  const events = [...snapshot.activity]
+    .filter((entry) => filter === 'all' || entry.kind === filter)
+    .sort((left, right) => right.timestamp_ms - left.timestamp_ms);
   const icons: Record<Activity['kind'], React.ReactNode> = {
     decision: <GitBranch size={16} />, recovery: <RefreshCw size={16} />, membership: <Server size={16} />,
   };
-  return <section className="panel timeline"><header className="panel-head"><div><h2>What happened</h2><p>Laptops joining, leaving and sharing work</p></div>
-    <div className="filters" role="group" aria-label="Show">{(['all', 'decision', 'recovery', 'membership'] as const).map((kind) =>
-      <button key={kind} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>{kind}</button>)}</div></header>
-    <div className="scroll">{events.length ? events.map((event) => <article className="timeline-event" key={event.id}>
-      <span className="event-icon">{icons[event.kind]}</span><div><strong>{event.title}</strong><p>{event.detail}</p></div>
-      <time dateTime={new Date(event.timestamp_ms).toISOString()}>{clock(event.timestamp_ms)}</time></article>) : <div className="empty">Nothing yet.</div>}</div>
+  return <section className="panel timeline"><header className="panel-head"><div><h2><ActivityIcon size={18} /> Activity timeline</h2><p>Scheduling, membership and recovery events</p></div></header>
+    <div className="timeline-filters" aria-label="Activity type">
+      {(['all', 'decision', 'recovery', 'membership'] as const).map((kind) => <button key={kind} className={kind === filter ? 'filter-active' : ''} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>{kind}</button>)}
+    </div>
+    <div className="timeline-events">
+      {events.length ? events.map((event) => <article className="timeline-event" key={event.id}>
+        <span className={`event-icon event-${event.kind}`}>{icons[event.kind]}</span>
+        <div><div className="event-heading"><strong>{event.title}</strong><time dateTime={new Date(event.timestamp_ms).toISOString()}>{timeLabel(event.timestamp_ms)}</time></div><p>{event.detail}</p><small>{event.kind}{event.node_id && ` · ${event.node_id}`}</small></div>
+      </article>) : <div className="empty">No matching events.</div>}
+    </div>
   </section>;
 }
 
 export default function App() {
-  const served = window.location.port !== DEV_PORT;
+  // The Head serves the built page itself, so open with its live data.
+  const served = window.location.port !== '5173';
+  const home = served ? window.location.origin : 'http://127.0.0.1:8765';
   const [mode, setMode] = useState<'fixture' | 'live'>(served ? 'live' : 'fixture');
-  const [page, setPage] = useState<Page>('watch');
   const [count, setCount] = useState(4);
   const [scenario, setScenario] = useState<FixtureScenario>('normal');
   const [selected, setSelected] = useState<string | null>(null);
-  const [apiInput, setApiInput] = useState(served ? window.location.origin : 'http://127.0.0.1:8765');
-  const [apiUrl, setApiUrl] = useState(apiInput);
+  const [apiInput, setApiInput] = useState(home);
+  const [apiUrl, setApiUrl] = useState(home);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
-  const [theme, setTheme] = usePreference('orbit-theme', window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const [sound, setSound] = usePreference('orbit-sound', 'off');
-  const [projector, setProjector] = usePreference('orbit-projector', 'off');
-  const source = useMemo(() => mode === 'fixture' ? fixtureSource(count, scenario) : liveSource(apiUrl), [mode, count, scenario, apiUrl, retryKey]);
+  const source = useMemo(
+    () => mode === 'fixture' ? fixtureSource(count, scenario) : liveSource(apiUrl),
+    [mode, count, scenario, apiUrl, retryKey],
+  );
   const state = useMonitor(source);
   const now = useNow();
   const snapshot = state.snapshot;
-  const history = useHistory(source, page === 'system' && snapshot !== null);
-  const node = snapshot?.nodes.find((entry) => entry.node_id === selected) ?? snapshot?.nodes[0];
-  const summary = snapshot && headline(snapshot, now);
-  const open = snapshot?.alerts.filter((alert) => alert.status === 'missing' && !alert.review) ?? [];
-
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => { document.documentElement.dataset.projector = projector; }, [projector]);
-  useEffect(() => { document.title = `${open.length ? `(${open.length}) ` : ''}ORBIT-EDGE X | Command Center`; }, [open.length]);
-
-  // Sound only for alerts that appear while this page is watching.
-  const heard = useRef<{ source: DashboardSource; ids: Set<string> } | null>(null);
-  const openIds = open.map((alert) => alert.id).join();
-  useEffect(() => {
-    if (!snapshot) return;
-    const ids = new Set(openIds.split(',').filter(Boolean));
-    if (heard.current?.source === source && sound === 'on' && [...ids].some((id) => !heard.current!.ids.has(id))) beep();
-    heard.current = { source, ids: new Set([...(heard.current?.source === source ? heard.current.ids : []), ...ids]) };
-  }, [openIds, source, sound, snapshot === null]);
+  const selectedNode = snapshot?.nodes.find((node) => node.node_id === selected) ?? snapshot?.nodes[0];
+  const schedulable = snapshot?.nodes.filter((node) => displayStatus(node, now) === 'active' && node.schedulable).length;
 
   function connectLive(event: React.FormEvent) {
     event.preventDefault();
     try {
       liveSource(apiInput);
-      setApiUrl(apiInput); setSourceError(null); setRetryKey((key) => key + 1);
-    } catch (error) { setSourceError(error instanceof Error ? error.message : 'Invalid address'); }
+      setApiUrl(apiInput);
+      setSourceError(null);
+      setRetryKey((key) => key + 1);
+    } catch (error) {
+      setSourceError(error instanceof Error ? error.message : 'Invalid API origin');
+    }
   }
 
-  return <div className="app">
-    <header className="top">
-      <div className="brand"><Network size={22} aria-hidden="true" /><strong>ORBIT-EDGE X</strong></div>
-      <nav aria-label="Pages">{pages.map(([id, label]) => <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
-        {label}{id === 'watch' && open.length > 0 && <b aria-label={`${open.length} open alerts`}>{open.length}</b>}</button>)}</nav>
-      <div className="tools">
-        <span className="link-state"><Status value={state.connection} /></span>
-        <button className="icon" aria-pressed={sound === 'on'} aria-label="Alert sound" title="Alert sound" onClick={() => { if (sound !== 'on') beep(); setSound(sound === 'on' ? 'off' : 'on'); }}>{sound === 'on' ? <Bell size={18} /> : <BellOff size={18} />}</button>
-        <button className="icon" aria-pressed={projector === 'on'} aria-label="Projector size" title="Projector size" onClick={() => setProjector(projector === 'on' ? 'off' : 'on')}><Maximize size={18} /></button>
-        <button className="icon" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
-      </div>
+  return <div className="app-shell">
+    <header className="app-header">
+      <div className="brand"><span className="brand-icon"><Network size={24} /></span><div><strong>ORBIT<span>–</span>EDGE X</strong><small>COMMAND CENTER</small></div></div>
+      <div className="header-status"><span className={`mode-pill ${mode}`}>{mode === 'fixture' ? 'Fixture data' : 'Live API'}</span><ConnectionBadge value={state.connection} /><span className="header-time">{timeLabel(now)}</span></div>
     </header>
     <main>
-      {state.message && <div className="notice connection-alert" role="status"><WifiOff size={18} /> {state.message}. Trying again.</div>}
-      {!snapshot || !summary ? <section className="panel waiting"><h1>Waiting for the Head</h1><p>{mode === 'live' ? `No answer yet from ${apiUrl}. Check that the Head is running.` : 'Loading sample data.'}</p></section> : <>
-        <div className={`headline headline-${summary.tone}`} role="status"><h1>{summary.title}</h1><p>{summary.detail}</p></div>
-        {page === 'watch' && <div className="watch"><SiteMap snapshot={snapshot} now={now} />
-          <div className="side"><Alerts alerts={snapshot.alerts} source={source} now={now} /><AskPanel source={source} /></div></div>}
-        {page === 'system' && <><div className="system"><LiveMap snapshot={snapshot} now={now} selected={node?.node_id ?? null} onSelect={setSelected} />
-          <NodeDetail node={node} now={now} source={source} history={history} /></div><Timeline snapshot={snapshot} /></>}
-        {page === 'results' && <Results source={source} snapshot={snapshot} />}
+      <div className="page-heading"><div><span className="eyebrow">EDGE OPERATIONS</span><h1>Live safety network</h1><p>Every camera, laptop and connection, with alerts and search.</p></div>
+        <button className="refresh-button" onClick={() => setRetryKey((key) => key + 1)}><RefreshCw size={16} /> Refresh snapshot</button>
+      </div>
+      <section className="controls" aria-label="Data source controls">
+        <div className="source-control"><span>Source</span><div className="segmented"><button className={mode === 'fixture' ? 'active' : ''} aria-pressed={mode === 'fixture'} onClick={() => setMode('fixture')}>Fixture</button><button className={mode === 'live' ? 'active' : ''} aria-pressed={mode === 'live'} onClick={() => setMode('live')}>Live API</button></div></div>
+        {mode === 'fixture' ? <>
+          <label>Workers<select aria-label="Worker count" value={count} onChange={(event) => setCount(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} worker{n > 1 ? 's' : ''}</option>)}</select></label>
+          <label>Scenario<select aria-label="Fixture scenario" value={scenario} onChange={(event) => setScenario(event.target.value as FixtureScenario)}>{scenarioOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+          <div className="source-note"><CircleDot size={15} /> Sample data, no real cameras</div>
+        </> : <form className="live-form" onSubmit={connectLive}><label>API origin<input value={apiInput} onChange={(event) => setApiInput(event.target.value)} placeholder="http://192.168.1.10:8765" /></label><button type="submit">Connect <ArrowRightLeft size={15} /></button>{sourceError && <small role="alert">{sourceError}</small>}</form>}
+      </section>
+      {state.message && <div className="connection-alert" role="status"><WifiOff size={18} /> {state.message}. Reconnection is automatic.</div>}
+      {!snapshot ? <section className="panel waiting"><Wifi size={24} /><h2>Waiting for a snapshot</h2><p>{mode === 'live' ? 'Connect an available Head API to see cluster state.' : 'Loading fixture state.'}</p></section> : <>
+        <div className="metrics">
+          <Metric label="Compute nodes" value={snapshot.nodes.length} subtitle="Registered membership" icon={<Server size={20} />} />
+          <Metric label="Schedulable" value={schedulable ?? 0} subtitle="Active and fresh workers" icon={<ShieldCheck size={20} />} />
+          <Metric label="Camera sources" value={snapshot.cameras.length} subtitle="Registered camera inventory" icon={<Camera size={20} />} />
+          <Metric label="Open alerts" value={snapshot.alerts.filter((alert) => alert.status === 'missing').length} subtitle="Expected arrivals missed" icon={<BellRing size={20} />} />
+        </div>
+        <div className="primary-grid"><LiveMap snapshot={snapshot} now={now} selected={selectedNode?.node_id ?? null} onSelect={setSelected}/><NodeDetail node={selectedNode} now={now} source={source} /></div>
+        <div className="tools-grid"><Alerts alerts={snapshot.alerts} /><AskPanel source={source} /></div>
+        <Timeline snapshot={snapshot} />
       </>}
     </main>
-    <footer className="source" aria-label="Data source">
-      <ActivityIcon size={16} aria-hidden="true" /><span className={`mode mode-${mode}`}>{mode === 'fixture' ? 'Sample data, no real cameras' : 'Live data'}</span>
-      <div className="switch" role="group" aria-label="Source"><button aria-pressed={mode === 'fixture'} onClick={() => setMode('fixture')}>Sample</button><button aria-pressed={mode === 'live'} onClick={() => setMode('live')}>Live</button></div>
-      {mode === 'fixture' ? <><label>Laptops <select aria-label="Worker count" value={count} onChange={(event) => setCount(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></label>
-        <label>Situation <select aria-label="Fixture scenario" value={scenario} onChange={(event) => setScenario(event.target.value as FixtureScenario)}>{scenarios.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>
-        : <form onSubmit={connectLive}><label>Head address <input value={apiInput} onChange={(event) => setApiInput(event.target.value)} /></label><button type="submit">Connect</button>{sourceError && <small role="alert">{sourceError}</small>}</form>}
-    </footer>
+    <footer className="app-footer"><span>ORBIT-EDGE X · CORE-09</span><span>{mode === 'fixture' ? 'Fixture mode · no physical camera feed' : 'Live mode · actual connected API only'}</span></footer>
   </div>;
 }
