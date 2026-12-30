@@ -1,5 +1,9 @@
 # Team workflow and onboarding
 
+**New here?** Read the [project guide](../docs/GUIDE.md), run the [demo](../README.md#try-it-on-one-computer), then open your next specification from the [task board](task-board.md).
+
+**Until Review 1,** send problems to Sujith as an issue, with the full error message. From 8 January, everyone works on branches in their own area as described below.
+
 1. Clone main, run tests and demo. Fetch documentation, read your core PRD and shared contracts.
 2. Create a feature branch for your core. Agree the fixture and expected output with reviewer before implementation. Use local mock input and an injected peer adapter to keep branches independent.
 3. Work in core-owned paths, avoid unrelated churn. Use coherent commits. Open a PR against main with acceptance checks, reproduction command and exact evidence.
