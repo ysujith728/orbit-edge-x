@@ -191,9 +191,12 @@ INT modules join cores together. **INT-01** is the Review 1 system: phone, lapto
 - **A laptop's built-in webcam is lost with the laptop.** A phone stream could be opened by another laptop, but moving it automatically is not built yet.
 - **There is one fixed Head.** If it stops, laptops keep watching but alerts pause until it returns.
 - **Messages on the local network are not encrypted yet.** Use a private Wi-Fi network or hotspot.
+- **The CPU forecast is not proven.** On real readings it was less accurate than assuming no change. Arrival prediction is the part that works well.
 - **Accuracy is not measured yet** on real scenes with labelled video.
 
 ## Questions a reviewer may ask
+
+**Which prediction matters most?** Predicting where a *person* goes next. It raises the alert and wakes the next camera 1.9 s early in our demo. The CPU forecast is a second idea that we measured honestly and have not proven yet.
 
 **Why not use the cloud?** The site may have no reliable internet, video is large, and people's images should stay on site.
 

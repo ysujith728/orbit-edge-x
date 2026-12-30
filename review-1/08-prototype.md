@@ -93,6 +93,17 @@ Input: synthetic worker readings.
 
 **Observation.** A quiet camera used about 70% less CPU time. This is the best case: a busy camera saves nothing, and the default quiet rate of 2 saves less.
 
+## Experiment 7. Is the CPU forecast any good?
+
+Input: real CPU readings from one laptop in normal use, two recordings of 110 seconds. Value: average error, in CPU points, of a forecast 5 seconds ahead.
+
+| Recording | Old forecast | Improved forecast | Assuming no change |
+|---|---|---|---|
+| First, used while choosing the rule | 12.5 | 9.2 | **8.4** |
+| Second, checked only afterwards | 13.7 | 11.4 | **9.4** |
+
+**Observation.** Our dashboard chart showed that the forecast overreacted, so we improved it. It is **still not better than assuming no change**. We therefore do not claim that CPU forecasting helps yet. Predicting a *person's arrival* does work, and that is what wakes the next camera. Follow-up: [issue #69](https://github.com/ysujith728/orbit-edge-x/issues/69).
+
 ## Earlier measurements
 
 - **Resource monitoring, real laptop (Vignesh, i7-12700H).** CPU rose from 5.4% to 26.8% under 8 load processes, and the headroom score fell from 0.660 to 0.530. [Details](../docs/progress/module-1/vignesh.md).

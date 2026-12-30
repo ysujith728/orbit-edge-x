@@ -20,7 +20,7 @@ Dates are the team's proposed targets, with Review 1 tentatively on 6–7 Januar
 |---|---|---|---|---|---|
 | **Sujith** | Coordination, prediction, dashboard | CORE-19 encryption | Worker side of INT-04, helps INT-03 | **INT-05** any single failure | Release and demo |
 | **Bhavith** | Camera AI | **CORE-10** same person | **INT-03** groups | Labelled clips for INT-06 | Accuracy results |
-| **Vignesh** | Resources and measurement | CORE-11 picture quality | CORE-20 learned times | Replay command for INT-06 | **INT-06** comparison |
+| **Vignesh** | Resources and measurement | CORE-11 picture quality, and [prove or replace the CPU forecast](https://github.com/ysujith728/orbit-edge-x/issues/69) | CORE-20 learned times | Replay command for INT-06 | **INT-06** comparison |
 | **Harshith** | Network and reliability | CORE-12 new Head (to 19 January) | INT-04 from 20 January | **INT-04** camera rescue, then helps INT-05 | Failure results |
 
 Nobody leads two modules at the same time. Reviewers are listed in each specification.
@@ -29,6 +29,7 @@ Nobody leads two modules at the same time. Reviewers are listed in each specific
 
 | Date | Question | If the answer is no |
 |---|---|---|
+| 16 January | Does the CPU forecast beat "no change"? | Use the simpler method and report it |
 | 16 January | Does CORE-10 match two people reliably? | Keep the "not sure" rule and demonstrate with few walkers |
 | 19 January | Does a new Head take over in 15 s on three laptops? | Keep the fixed Head, and demonstrate saved records and a manual restart |
 | 27 January | Does a real camera move? | Show the rehearsal and report what blocked the move |

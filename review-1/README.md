@@ -30,7 +30,7 @@ LF Edge, which sir asked us to apply: we **use NanoMQ** and tested it with a rea
 |---|---|---|
 | **Sujith** | Fixes and integration, the physical run (INT-01), run reports, own hardware row | Shi, Satyanarayanan, VideoEdge, camera topology paper |
 | **Bhavith** | Label the 20 walks. Check detections on a consented clip and choose one marked example (issue #3) | Chameleon, ReXCam, collaborative camera paper, Loy |
-| **Vignesh** | Check the scheduler change (PR #46). Explain the CPU saving and network numbers | VideoStorm, DIVA |
+| **Vignesh** | Check the scheduler changes (PR #46 and PR #68). Explain the CPU saving and network numbers | VideoStorm, DIVA |
 | **Harshith** | Lead the failure demo. Repeat the NanoMQ test between two laptops with Sujith | Raft, LF Edge pages |
 | **Everyone** | Run the demo, fill in the hardware table, practise every section | The [project guide](../docs/GUIDE.md) |
 
