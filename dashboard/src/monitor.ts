@@ -1,6 +1,6 @@
 import { type Connection, type Delta, type Snapshot } from './contracts';
 import { applyDelta, SequenceGap } from './state';
-import { type DashboardSource } from './source';
+import { type StateSource } from './source';
 
 export interface MonitorState {
   connection: Connection;
@@ -12,7 +12,7 @@ const MAX_BUFFER = 256;
 const RETRY_DELAY_MS = 1_000;
 
 /** Socket opens first; buffer until its matching snapshot is available. */
-export function monitor(source: DashboardSource, publish: (state: MonitorState) => void): () => void {
+export function monitor(source: StateSource, publish: (state: MonitorState) => void): () => void {
   let state: MonitorState = { connection: 'connecting', snapshot: null, message: null };
   let stopped = false;
   let generation = 0;

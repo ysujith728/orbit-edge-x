@@ -19,6 +19,21 @@ test('fixture overview scales from one to five nodes and shows unavailable GPU',
   await expect(page.locator('.timeline-event')).toHaveCount(1);
 });
 
+test('live map shows links, an alert, search and a failure rehearsal', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.map-lines .line-predicted')).toHaveCount(1);
+  await expect(page.locator('.map-lines .line-live')).toHaveCount(6);
+  await expect(page.locator('.camera-card').filter({ hasText: 'phone-1' })).toContainText('Live, 12 FPS');
+  await expect(page.locator('.alerts')).toContainText('Expected arrival missed');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.locator('.ask-results')).toContainText('red backpack');
+  await expect(page.locator('.ask-results')).toContainText('no answer from edge-charlie');
+  await page.getByRole('button', { name: 'What if this laptop fails?' }).click();
+  await expect(page.locator('.what-if')).toContainText('phone-1: would move to edge-bravo');
+  await page.getByRole('button', { name: /edge-bravo/ }).click();
+  await expect(page.locator('.what-if [role=status]')).toHaveCount(0);
+});
+
 test('fixture failures expose stale / absent leadership and recover from gaps', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Fixture scenario').selectOption('no-leader');

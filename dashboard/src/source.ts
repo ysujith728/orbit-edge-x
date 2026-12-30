@@ -1,4 +1,7 @@
-import { type Delta, type Snapshot, parseDelta, parseSnapshot } from './contracts';
+import {
+  type Delta, type SearchAnswer, type Snapshot, type WhatIfAnswer,
+  parseDelta, parseSearch, parseSnapshot, parseWhatIf,
+} from './contracts';
 
 export interface StreamHandlers {
   open: () => void;
@@ -7,9 +10,15 @@ export interface StreamHandlers {
   error: (message: string) => void;
 }
 
-export interface DashboardSource {
+/** What the live connection needs; operator questions are separate. */
+export interface StateSource {
   snapshot(signal: AbortSignal): Promise<Snapshot>;
   stream(handlers: StreamHandlers): () => void;
+}
+
+export interface DashboardSource extends StateSource {
+  ask(question: string): Promise<SearchAnswer>;
+  whatIf(node: string): Promise<WhatIfAnswer>;
 }
 
 export function liveSource(baseUrl: string): DashboardSource {
@@ -18,7 +27,16 @@ export function liveSource(baseUrl: string): DashboardSource {
       base.pathname !== '/' || base.search || base.hash) {
     throw new Error('Enter an HTTP(S) API origin without credentials');
   }
+  async function question(path: string, name: string, value: string): Promise<unknown> {
+    const url = new URL(path, base);
+    url.searchParams.set(name, value);
+    const reply = await fetch(url, { credentials: 'include', cache: 'no-store' });
+    if (!reply.ok) throw new Error((await reply.text()).slice(0, 200) || `Request failed (${reply.status})`);
+    return reply.json();
+  }
   return {
+    async ask(text) { return parseSearch(await question('/v1/ask', 'q', text)); },
+    async whatIf(node) { return parseWhatIf(await question('/v1/what-if', 'node', node)); },
     async snapshot(signal) {
       const reply = await fetch(new URL('/v1/snapshot', base), {
         credentials: 'include', signal, cache: 'no-store',

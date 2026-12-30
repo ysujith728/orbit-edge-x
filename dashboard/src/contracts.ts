@@ -40,6 +40,50 @@ export interface Activity {
   node_id: string | null;
 }
 
+export interface Link {
+  id: string;
+  kind: 'stream' | 'control' | 'predicted';
+  source: string;
+  target: string;
+  status: 'live' | 'waiting' | 'down';
+  fps: number | null;
+  rtt_ms: number | null;
+  expected_at_ms: number | null;
+}
+
+export interface Alert {
+  id: string;
+  status: 'missing' | 'arrived_late' | 'unverifiable';
+  timestamp_ms: number;
+  title: string;
+  detail: string;
+  synthetic: boolean;
+}
+
+/** A fixed Head is a separate process; an elected one is also a node. */
+export interface HeadInfo {
+  node_id: string;
+  mode: 'fixed' | 'elected';
+}
+
+export interface SearchAnswer {
+  sightings: {
+    node_id: string; camera_id: string; local_track_id: string; label: string;
+    colour: string | null; first_seen_ms: number; last_seen_ms: number;
+  }[];
+  answered: string[];
+  unavailable: string[];
+  ignored_words: string[];
+  complete: boolean;
+  answer_bytes: number;
+}
+
+export interface WhatIfAnswer {
+  failed_node: string;
+  verdict: string;
+  cameras: { camera_id: string; moves_to: string | null; reason: string }[];
+}
+
 export interface Snapshot {
   schema_version: 1;
   sequence: number;
@@ -48,6 +92,9 @@ export interface Snapshot {
   nodes: NodeState[];
   cameras: CameraState[];
   activity: Activity[];
+  head: HeadInfo | null;
+  links: Link[];
+  alerts: Alert[];
 }
 
 type Change =
@@ -57,7 +104,9 @@ type Change =
   | { kind: 'camera_remove'; camera_id: string }
   | { kind: 'telemetry'; node_id: string; telemetry: Telemetry }
   | { kind: 'leader'; leader_id: string | null }
-  | { kind: 'activity'; activity: Activity };
+  | { kind: 'activity'; activity: Activity }
+  | { kind: 'links'; links: Link[] }
+  | { kind: 'alert'; alert: Alert };
 
 export type Delta = Change & { schema_version: 1; sequence: number; timestamp_ms: number };
 
@@ -68,6 +117,10 @@ export function recentActivity(items: Activity[]): Activity[] {
   return [...items]
     .sort((left, right) => right.timestamp_ms - left.timestamp_ms || left.id.localeCompare(right.id))
     .slice(0, MAX_ACTIVITY);
+}
+
+export function recentAlerts(items: Alert[]): Alert[] {
+  return [...items].sort((left, right) => right.timestamp_ms - left.timestamp_ms).slice(0, MAX_ACTIVITY);
 }
 
 const statuses = ['active', 'suspected', 'offline', 'draining', 'removed'] as const;
@@ -171,6 +224,59 @@ function activity(value: unknown): Activity {
   };
 }
 
+function link(value: unknown): Link {
+  const item = object(value);
+  return {
+    id: string(item.id), kind: enumeration(item.kind, ['stream', 'control', 'predicted'] as const),
+    source: string(item.source), target: string(item.target),
+    status: enumeration(item.status, ['live', 'waiting', 'down'] as const),
+    fps: nullable(item.fps, number), rtt_ms: nullable(item.rtt_ms, number),
+    expected_at_ms: nullable(item.expected_at_ms, timestamp),
+  };
+}
+
+function alert(value: unknown): Alert {
+  const item = object(value);
+  return {
+    id: string(item.id), status: enumeration(item.status, ['missing', 'arrived_late', 'unverifiable'] as const),
+    timestamp_ms: timestamp(item.timestamp_ms), title: string(item.title), detail: string(item.detail),
+    synthetic: boolean(item.synthetic),
+  };
+}
+
+function head(value: unknown): HeadInfo {
+  const item = object(value);
+  return { node_id: string(item.node_id), mode: enumeration(item.mode, ['fixed', 'elected'] as const) };
+}
+
+export function parseSearch(value: unknown): SearchAnswer {
+  const item = object(value);
+  return {
+    sightings: array(item.sightings, (entry) => {
+      const row = object(entry);
+      return {
+        node_id: string(row.node_id), camera_id: string(row.camera_id), local_track_id: string(row.local_track_id),
+        label: string(row.label), colour: nullable(row.colour, string),
+        first_seen_ms: timestamp(row.first_seen_ms), last_seen_ms: timestamp(row.last_seen_ms),
+      };
+    }),
+    answered: array(item.answered, string), unavailable: array(item.unavailable, string),
+    ignored_words: array(item.ignored_words, string), complete: boolean(item.complete),
+    answer_bytes: integer(item.answer_bytes),
+  };
+}
+
+export function parseWhatIf(value: unknown): WhatIfAnswer {
+  const item = object(value);
+  return {
+    failed_node: string(item.failed_node), verdict: string(item.verdict),
+    cameras: array(item.cameras, (entry) => {
+      const row = object(entry);
+      return { camera_id: string(row.camera_id), moves_to: nullable(row.moves_to, string), reason: string(row.reason) };
+    }),
+  };
+}
+
 function unique<T>(items: T[], id: (item: T) => string): T[] {
   if (new Set(items.map(id)).size !== items.length) throw new Error('Duplicate identifiers in snapshot');
   return items;
@@ -190,6 +296,10 @@ export function parseSnapshot(value: unknown): Snapshot {
     nodes: nodes.filter((entry) => entry.status !== 'removed'),
     cameras: cameras.filter((entry) => entry.status !== 'removed' && !removed.has(entry.node_id)),
     activity: recentActivity(unique(array(item.activity, activity), (entry) => entry.id)),
+    // Added for the live map. Older Heads do not send these fields.
+    head: nullable(item.head, head),
+    links: unique(array(item.links ?? [], link), (entry) => entry.id),
+    alerts: recentAlerts(unique(array(item.alerts ?? [], alert), (entry) => entry.id)),
   };
 }
 
@@ -207,6 +317,8 @@ export function parseDelta(value: unknown): Delta {
     case 'telemetry': return { ...envelope, kind: item.kind, node_id: string(item.node_id), telemetry: telemetry(item.telemetry) };
     case 'leader': return { ...envelope, kind: item.kind, leader_id: nullable(item.leader_id, string) };
     case 'activity': return { ...envelope, kind: item.kind, activity: activity(item.activity) };
+    case 'links': return { ...envelope, kind: item.kind, links: unique(array(item.links, link), (entry) => entry.id) };
+    case 'alert': return { ...envelope, kind: item.kind, alert: alert(item.alert) };
     default: throw new Error('Unsupported event kind');
   }
 }

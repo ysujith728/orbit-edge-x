@@ -1,4 +1,4 @@
-import { type Activity, type Delta, type NodeState, type Snapshot } from './contracts';
+import { type Activity, type Alert, type Delta, type Link, type NodeState, type Snapshot } from './contracts';
 import { type DashboardSource, type StreamHandlers } from './source';
 import { applyDelta } from './state';
 
@@ -30,11 +30,21 @@ export function fixtureSnapshot(count: number, now: number, scenario: FixtureSce
     { id: 'fixture-2', kind: 'recovery', timestamp_ms: now - 21_000, title: 'Connection restored', detail: 'Fixture worker session recovered and snapshot synchronized.', node_id: names[0] },
     { id: 'fixture-1', kind: 'membership', timestamp_ms: now - 38_000, title: 'Node registered', detail: 'Fixture cluster inventory initialized.', node_id: names[0] },
   ];
+  const cameras = nodes.map((node, i) => ({ camera_id: `phone-${i + 1}`, node_id: node.node_id, status: node.status }));
+  const blank = { fps: null, rtt_ms: null, expected_at_ms: null };
+  const links: Link[] = nodes.flatMap((node, i): Link[] => [
+    { ...blank, id: `stream:phone-${i + 1}`, kind: 'stream', source: `phone-${i + 1}`, target: node.node_id, status: i === 2 ? 'waiting' : 'live', fps: i === 2 ? null : [12, 10, 0, 9.8, 11][i] },
+    { ...blank, id: `control:${node.node_id}`, kind: 'control', source: node.node_id, target: 'head', status: i === 2 ? 'waiting' : 'live', rtt_ms: i === 2 ? null : [2, 8, 0, 5, 11][i] },
+  ]);
+  if (size > 1) links.push({ ...blank, id: 'predicted:fixture', kind: 'predicted', source: 'phone-1', target: 'phone-2', status: 'waiting', expected_at_ms: now + 6_000 });
+  const alerts: Alert[] = [{
+    id: 'fixture-alert', status: 'missing', timestamp_ms: now - 45_000, title: 'Expected arrival missed', synthetic: true,
+    detail: 'A person left phone-1 and was expected at phone-2. Please check the area between them.',
+  }];
   return {
     schema_version: 1, sequence: 3, timestamp_ms: now,
     leader_id: scenario === 'no-leader' ? null : names[0],
-    nodes, activity,
-    cameras: nodes.map((node, i) => ({ camera_id: `camera-${i + 1}`, node_id: node.node_id, status: node.status })),
+    nodes, activity, cameras, links, alerts, head: null,
   };
 }
 
@@ -45,6 +55,22 @@ export function fixtureSource(count: number, scenario: FixtureScenario): Dashboa
 
   return {
     async snapshot() { return state; },
+    async ask() {
+      const seen = Date.now() - 240_000;
+      return {
+        sightings: [{ node_id: names[0], camera_id: 'phone-1', local_track_id: 'fixture', label: 'backpack', colour: 'red', first_seen_ms: seen - 4_000, last_seen_ms: seen }],
+        answered: [names[0]], unavailable: state.nodes.slice(2, 3).map((node) => node.node_id),
+        ignored_words: [], complete: state.nodes.length < 3, answer_bytes: 176,
+      };
+    },
+    async whatIf(node) {
+      const camera = state.cameras.find((entry) => entry.node_id === node)?.camera_id ?? 'phone-1';
+      const target = state.nodes.find((entry) => entry.node_id !== node && entry.status === 'active')?.node_id ?? null;
+      return {
+        failed_node: node, verdict: target ? 'all_cameras_covered' : 'all_cameras_lost',
+        cameras: [{ camera_id: camera, moves_to: target, reason: target ? 'would_move' : 'no_laptop_has_room' }],
+      };
+    },
     stream(handlers: StreamHandlers) {
       const open = setTimeout(handlers.open, 10);
       const ticker = setInterval(() => {

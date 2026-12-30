@@ -1,4 +1,4 @@
-import { MAX_INVENTORY, recentActivity, type Delta, type NodeState, type Snapshot } from './contracts';
+import { MAX_INVENTORY, recentActivity, recentAlerts, type Delta, type NodeState, type Snapshot } from './contracts';
 
 export const STALE_AFTER_MS = 6_000;
 const MAX_FUTURE_SKEW_MS = 2_000;
@@ -56,6 +56,13 @@ export function applyDelta(snapshot: Snapshot, event: Delta): Snapshot {
         if (node.node_id !== event.node_id || (node.telemetry && node.telemetry.timestamp_ms >= event.telemetry.timestamp_ms)) return node;
         return { ...node, telemetry: event.telemetry };
       });
+      break;
+    case 'links':
+      next.links = event.links;
+      break;
+    case 'alert':
+      // The same alert ID changes state, for example from missing to late arrival.
+      next.alerts = recentAlerts([...snapshot.alerts.filter((entry) => entry.id !== event.alert.id), event.alert]);
       break;
     case 'leader':
       next.leader_id = event.leader_id;
