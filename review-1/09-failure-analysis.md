@@ -9,7 +9,7 @@
 | Another person arrives instead, in a crowd | **A real problem is missed** | Use few walkers for now. CORE-10 will compare appearance | Known limit |
 | Detector misses the person in poor light | False alert or no alert | Good lighting and camera height. Accuracy to be measured | Pending |
 | Two people leave and one arrives | One could be forgotten | Each arrival completes only one expected person | Tested, synthetic |
-| Operator ignores alerts | Help is late | Keep false alerts low and measure them | Pending |
+| Operator ignores alerts | Help is late | Unanswered alerts stay on top, with a sound if wanted. Reviews measure false alarms | Tested, synthetic |
 | People object to being filmed | Loss of trust | Consent, no face recognition, no video stored | Design rule |
 
 ## (ii) Failures in the edge system
@@ -20,6 +20,8 @@
 | Laptop stops | Its cameras are not analysed | Marked offline after 6 s, lines turn red, excluded from scheduling | Tested |
 | Laptop overloaded | Delay grows | Analyse only the newest picture, move new work using the forecast | Tested, synthetic |
 | Head stops | Alerts and map pause | Laptops keep analysing and save records for later | **Tested for 35 s, 0 lost** |
+| Head restarts during a wait | That person is no longer expected | Alerts and reviews are kept. Waits will be saved in INT-05 | Known limit |
+| Quiet camera is too slow | Someone is missed | Twice a second when quiet, full speed after one sighting or without the Head | Tested, synthetic |
 | Head stops for good | No coordination | Restart it by hand. Automatic election is CORE-12 | Planned |
 | Network is split | Records delayed | Outbox keeps up to 10,000 records | Tested by stopping the Head |
 | Outbox becomes full | New records may be lost | Size limit with a count of losses | Tested |

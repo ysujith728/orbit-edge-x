@@ -11,6 +11,8 @@
 | Find a person or object afterwards | Edge search service | CORE-15 |
 | Share limited computing power | Monitoring and scheduling services | CORE-03, CORE-07 |
 | Prepare for a failure | Rehearsal service | CORE-16 |
+| Save power and be ready in time | Camera pacing service | CORE-17 |
+| Know whether alerts can be trusted | Alert review and report service | CORE-18 |
 | Keep records during a failure | Membership and offline storage services | CORE-01, CORE-08 |
 | Move messages | Transport service, HTTP and NanoMQ | CORE-04 |
 | Show it to the operator | Live map service | CORE-09 |
@@ -21,8 +23,8 @@
 
 | Metric | How it is calculated | Target | Status |
 |---|---|---|---|
-| Missing arrivals detected | alerts raised / people who really did not arrive | 90% in a supervised trial | Pending physical walks |
-| False alerts | alerts for people who did arrive / all arrivals | Below 10% | Pending physical walks |
+| Missing arrivals detected (recall) | real alerts / (real alerts + missed cases) | 90% in a supervised trial | Pending physical walks |
+| Alerts that were right (precision) | real alerts / (real alerts + false alarms) | 90% | Pending physical walks |
 | Alert delay | alert time minus the deadline | Below 2 s | Pending |
 | Monitoring downtime | seconds with no working analysis of a camera | Report per failure type | Pending |
 | Records lost during a 30 s outage | generated minus received | 0 | **0 lost in a 35 s test, one computer** |
@@ -43,10 +45,13 @@
 
 | Metric | How it is measured | Status |
 |---|---|---|
-| End-to-end delay | Picture captured until the record reaches the Head | Pending INT-01 on two laptops |
+| End-to-end delay | Picture captured until the record reaches the Head | **13 ms, 95% within 34 ms, one computer, generated pictures.** Two laptops pending |
 | Throughput | Pictures analysed per second across all laptops | Pending |
 | CPU and memory use | CORE-03 samples every 2 s | Available live |
 | Network use | Bytes on the network interface, with and without video | Pending |
-| Energy | Battery or power meter reading, or CPU seconds labelled as an estimate | Pending |
+| Energy | CPU seconds, labelled as an estimate. Battery reading if available | **About 70% less on a quiet scene**, one laptop, real detector |
+| Early wake time | Arrival time minus wake time | **1.9 s**, generated walkers. Physical walks pending |
+
+The Results page and `python -m orbit_edge.live report` calculate most of these automatically.
 
 Targets are our starting goals and may be revised after the pilot. Definitions and the comparison method are in the [evaluation protocol](../research/evaluation.md).

@@ -1,7 +1,12 @@
-# INT-04 — Acceptance checks
+# INT-04 — Acceptance cases
 
-Apply bounded load, offload real selected task, record payload/latency/reason, disconnect peer and prove local fallback + replay; verify timeout/duplicate result handling.
+| Case | Situation | Expected result |
+|---|---|---|
+| I04-T01 | Unplug a laptop with one phone | Phone analysed again within 15 s, 5 trials |
+| I04-T02 | Compare with the rehearsal | Same laptop chosen, or the difference is explained |
+| I04-T03 | The old laptop returns | Never two owners of one camera |
+| I04-T04 | No laptop has room | Clear message, and no overload |
+| I04-T05 | Built-in webcam | Reported as lost |
+| I04-T06 | Second opinion times out | The first result is kept, and nothing waits |
 
-- Confirm both sides process the same correlation IDs and compatible contract version.
-- Record actual output and failed cases; no simulated event is reported as physical hardware proof.
-- File cross-component regressions against the relevant owner and rerun the gate after fixes.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).

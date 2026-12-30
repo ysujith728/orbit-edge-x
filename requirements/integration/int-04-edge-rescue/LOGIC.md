@@ -1,6 +1,8 @@
-# INT-04 — Integration flow
+# INT-04 — Processing logic
 
-1. Pin accepted component revisions (C04 + C07 + C05 + C11 + C02 + C08 (+ INT-03 hints)); wire adapters using shared contract fields.
-2. Wire scheduler decision to peer executor and profile policy, return task result only for current attempt and epoch. Persist emitted outcomes; local fallback if remote cost or timeout exceeds benefit.
-3. Trigger the expected failure or degraded path and observe the end-to-end behavior, then restore the testbed.
-4. Capture actual outcomes, timing, topology and component commits.
+1. A laptop is offline for 6 seconds.
+2. For each of its phone cameras, ask the scheduler for the best remaining laptop.
+3. Raise the epoch and send the take-over command.
+4. The new laptop opens the stream and reports live. If it cannot, try the next one once.
+5. When the old laptop returns, its old epoch is refused. Hand back only if that helps.
+6. Waits that overlapped the gap become "could not be checked".

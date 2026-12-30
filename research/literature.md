@@ -30,6 +30,8 @@ This was a short search and not a complete survey, so say "we did not find" and 
 
 ## Hypotheses
 
+**Status on 30 December:** H1 is **not supported so far** for the CPU forecast part. Its error was larger than assuming no change on two short recordings. The handover part of H1 is still to be tested. The others await physical measurements.
+
 - H1: Context-aware predictive policy lowers deadline miss ratio relative to static and reactive placement under matched mixed workloads. Compare full policy with handover hints disabled.
 - H2: Local analytics plus compact events reduces transmitted bytes compared with central raw-stream processing at a matched input and evaluated quality.
 - H3: Local execution, durable replay and fenced control recovery preserve more event continuity than a control-dependent centralized pipeline under failure.

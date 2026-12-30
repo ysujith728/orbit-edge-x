@@ -25,7 +25,9 @@ Start the server in each phone's app, set a password if it offers one, and note 
 
 ## 3. Describe the camera layout
 
-Edit `examples/two-phones.json`. The supplied file means: when someone leaves `phone-1` on the right side, expect them at `phone-2` within 1 to 8 seconds.
+Edit `examples/two-phones.json`. Change `site` to your own names. `name` is what people see, `x` and `y` place a camera on the map from 0 to 100, and each hidden area names the place between two cameras. The alert uses that name.
+
+The supplied route means: when someone leaves `phone-1` on the right side, expect them at `phone-2` within 1 to 8 seconds.
 
 | Field | Meaning |
 |---|---|
@@ -53,9 +55,26 @@ export ORBIT_TESTBED_JOIN_TOKEN="choose-a-long-secret"
 export ORBIT_TESTBED_NODE_TOKEN="different-on-each-laptop"
 ```
 
-## 5. Start everything
+## 5. Check each laptop
 
-Find each laptop's address with `ipconfig` (Windows) or `ip addr` (Linux). Here A is `192.168.1.10` and B is `192.168.1.11`.
+```sh
+python -m orbit_edge.live check --camera phone-1=http://192.168.1.21:8080/video
+```
+
+It prints `OK` or `FIX` for each item, with the solution, and shows this laptop's address. On laptop B, add `--head http://192.168.1.10:8765` after the Head has started.
+
+## 6. Start everything
+
+Here A is `192.168.1.10` and B is `192.168.1.11`.
+
+**Laptop A, once: build the dashboard**
+
+```sh
+cd dashboard
+npm ci
+npm run build
+cd ..
+```
 
 **Laptop A, terminal 1: the Head**
 
@@ -75,27 +94,30 @@ python -m orbit_edge.live worker --node laptop-a --head http://192.168.1.10:8765
 python -m orbit_edge.live worker --node laptop-b --head http://192.168.1.10:8765 --host 0.0.0.0 --advertise 192.168.1.11 --camera phone-2=http://192.168.1.22:8080/video
 ```
 
-**Laptop A, terminal 3: the dashboard**
-
-```sh
-cd dashboard
-npm ci
-npm run dev
-```
-
-Open http://127.0.0.1:5173 on laptop A and choose **Live API**.
+Open http://127.0.0.1:8765 on laptop A.
 
 No phone available? Use `--camera phone-1=webcam:0`, a clip with `--camera phone-1=clip.mp4`, or a picture sent as live video with `python -m orbit_edge.live fake-phone --image picture.jpg`.
 
-## 6. Demonstrate it
+## 7. Demonstrate it
 
-1. Show the live map with everything connected.
-2. One person walks from phone 1 to phone 2. The dashed line appears and clears.
+1. On **Watch**, show "All clear" and the site map.
+2. One person walks from phone 1 to phone 2. A dot moves along the hidden area and phone 2 wakes up early.
 3. The person walks past phone 1 and stops before phone 2. Wait for the alert.
-4. Ask: `person last 5 minutes`.
-5. Click a laptop and choose **What if this laptop fails?**
-6. Stop laptop B's worker with Ctrl+C. After 6 seconds its lines turn red.
-7. Start it again and watch it return.
+4. Press **Really did not arrive**.
+5. Ask: `person last 5 minutes`.
+6. On **System**, choose a laptop and **What if this laptop fails?**
+7. Stop laptop B's worker with Ctrl+C. After 6 seconds its lines turn red. Start it again.
+8. On **Results**, show the score and the delay.
+
+On a projector, press the **Projector size** button.
+
+## 8. Save the results
+
+```sh
+python -m orbit_edge.live report
+```
+
+This saves the measurements in the `runtime` folder. Copy the readable file into your notes.
 
 ## If something goes wrong
 
@@ -107,6 +129,7 @@ No phone available? Use `--camera phone-1=webcam:0`, a clip with `--camera phone
 | Camera shows waiting | Open the stream address in a browser. Check the phone has not gone to sleep |
 | Very slow pictures | Lower the resolution in the phone app, or add `--max-fps 3` |
 | No dashed line | The person must first be seen outside the exit zone and then walk into it |
+| The dashboard page is missing | Build it on the Head laptop (step 6), then restart the Head |
 | Dashboard cannot connect | Open it on the Head's own laptop, using `127.0.0.1` |
 
 ## Docker
@@ -117,7 +140,7 @@ This runs the Head and NanoMQ in containers on one computer. Set the join token 
 docker compose up --build
 ```
 
-Its ports are open only to the same computer. For several laptops, run the Head as in step 5.
+Open http://127.0.0.1:8765. The dashboard is included, so Node.js is not needed. Its ports are open only to the same computer. For several laptops, run the Head as in step 6.
 
 To repeat the NanoMQ comparison:
 

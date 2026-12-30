@@ -1,7 +1,13 @@
-# INT-04 — Design and interfaces
+# INT-04 — Design
 
-Integrate C04 + C07 + C05 + C11 + C02 + C08 (+ INT-03 hints). Use the [shared contracts](../../../architecture/contracts.md) and preserve component ownership.
+Location: `orbit_edge/rescue/`.
 
-Wire scheduler decision to peer executor and profile policy, return task result only for current attempt and epoch. Persist emitted outcomes; local fallback if remote cost or timeout exceeds benefit.
+| Boundary | Design |
+|---|---|
+| Input | Laptop status, camera list and scheduler decision |
+| Output | `CameraAssignment`: camera, laptop, epoch and reason. `TaskResult` for second opinions |
+| Shared types | [Communication contracts](../../../architecture/contracts.md) |
 
-Require component commit references and a reproducible test environment. Run fixture and physical/network modes separately where applicable.
+Keep the decision logic free of network and clock calls, so that tests can supply both. The live system connects it afterwards.
+
+[PRD](PRD.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)

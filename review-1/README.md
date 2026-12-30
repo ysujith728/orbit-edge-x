@@ -4,6 +4,8 @@
 
 **Our project in one sentence:** phones become safety cameras, and nearby laptops analyse the video together, notice when someone does not arrive where expected, and keep working through failures without the cloud.
 
+![Control room with a missed arrival](../docs/images/watch-missing.png)
+
 ## The nine required sections
 
 | # | Section | Where it is | Presenter | Status |
@@ -20,23 +22,25 @@
 
 LF Edge, which sir asked us to apply: we **use NanoMQ** and tested it with a real broker. We compared EVE, EdgeX, Open Horizon, eKuiper and Fledge and explain why they were not chosen.
 
-## What each member must finish
+## Who does what before Review 1
 
-| Member | Before Review 1 |
-|---|---|
-| Sujith | Lead the two-laptop phone run. Check your row in the hardware table. Read Shi, Satyanarayanan, VideoEdge and the camera topology paper |
-| Bhavith | Test detection on a consented clip and save an annotated example (issue #3). Record labelled walks. Read Chameleon, ReXCam, the collaborative camera paper and Loy |
-| Vignesh | Measure network and CPU during the run. Review the scheduler change (PR #46). Read VideoStorm and DIVA |
-| Harshith | Fill in hardware. Repeat the NanoMQ test between two laptops. Rehearse the failure demo. Read Raft and the LF Edge pages |
-| Everyone | Fill in your laptop in the hardware table and practise explaining every section |
+**Sujith finishes all remaining code, fixes and integration.** Everyone else checks, measures and presents. This keeps the code stable before the review.
+
+| Member | Job | Also read |
+|---|---|---|
+| **Sujith** | Fixes and integration, the physical run (INT-01), run reports, own hardware row | Shi, Satyanarayanan, VideoEdge, camera topology paper |
+| **Bhavith** | Label the 20 walks. Check detections on a consented clip and choose one marked example (issue #3) | Chameleon, ReXCam, collaborative camera paper, Loy |
+| **Vignesh** | Check the scheduler changes (PR #46 and PR #68). Explain the CPU saving and network numbers | VideoStorm, DIVA |
+| **Harshith** | Lead the failure demo. Repeat the NanoMQ test between two laptops with Sujith | Raft, LF Edge pages |
+| **Everyone** | Run the demo, fill in the hardware table, practise every section | The [project guide](../docs/GUIDE.md) |
 
 ## Countdown
 
 | Date | Work |
 |---|---|
-| 31 December to 2 January | Hardware table, paper reading, one-computer demo on every laptop |
+| 31 December to 2 January | Hardware table, paper reading, demo on every laptop, `live check` on both demo laptops |
 | 3 to 4 January | Physical run with phones and laptops. Save the results |
-| 5 January | Finish slides, rehearse twice, record a backup video |
+| 5 January | **No more code changes except urgent fixes.** Finish slides, rehearse twice, record a backup video |
 | 6 to 7 January | Review 1 |
 
 ## Suggested 12-minute presentation
@@ -54,6 +58,7 @@ LF Edge, which sir asked us to apply: we **use NanoMQ** and tested it with a rea
 - [x] All nine sections written
 - [x] One-computer demo, dashboard, Head outage test and real NanoMQ test
 - [x] Real YOLO tested on photographs sent as live streams
+- [x] Control room, alert reviews, power saving and automatic report
 - [ ] Physical phones and two laptops
 - [ ] Hardware table complete
 - [ ] Papers read and verified by the assigned member

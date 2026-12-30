@@ -1,6 +1,7 @@
-# INT-06 — Integration flow
+# INT-06 — Processing logic
 
-1. Pin accepted component revisions (INT-01 through INT-05 + C11); wire adapters using shared contract fields.
-2. Instrument central, independent, static and predictive modes; repeat trials, analyze distribution and trade-offs, gather all member evidence. Bundle manifests, plots and demo sequence.
-3. Trigger the expected failure or degraded path and observe the end-to-end behavior, then restore the testbed.
-4. Capture actual outcomes, timing, topology and component commits.
+1. Fix the clips, model, picture size and laptops for all setups.
+2. Warm up, then run each setup 3 times in mixed order.
+3. Save every raw result with the code version.
+4. Report the middle value and the spread, and list failed runs.
+5. Say which hypotheses held and which did not.

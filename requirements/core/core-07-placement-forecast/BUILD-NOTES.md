@@ -11,3 +11,5 @@ The decision echoes task and epoch identifiers, lists candidate reasons, and req
 ## Update
 
 On 30 December 2026, [PR #46](https://github.com/ysujith728/orbit-edge-x/pull/46) changed predictive mode. The CPU forecast now affects the estimated finish time, so a forecast overload moves work. A handover hint now keeps room on the next camera's laptop, where it previously attracted work. Twelve tests pass on synthetic inputs. The 80% and twofold values need calibration, and Vignesh should look over the change.
+
+Also on 30 December, [PR #68](https://github.com/ysujith728/orbit-edge-x/pull/68) made the forecast follow a trend only after two moves in the same direction. Average error on a recording that was not used for choosing the rule fell from 13.7 to 11.4 CPU points, but assuming no change gives 9.4. The benefit of forecasting is therefore unproven. Work continues in [issue #69](https://github.com/ysujith728/orbit-edge-x/issues/69).

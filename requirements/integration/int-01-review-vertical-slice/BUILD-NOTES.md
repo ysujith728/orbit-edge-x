@@ -6,3 +6,4 @@ Active, works on one computer · Sujith accountable · Harshith reviewing
 |---|---|---|---|---|
 | 2026-12-19 | — | — | Pending prerequisites | Prepare contract fixtures |
 | 2026-12-30 | `main` after [PR #53](https://github.com/ysujith728/orbit-edge-x/pull/53) | One Windows computer. Generated pictures, and YOLO on photographs | 7 end-to-end tests passed. 35 s Head outage: 263 pictures analysed, 211 records kept, 0 dropped, backlog cleared in 5.3 s. Head container healthy. Details in the [prototype page](../../../review-1/08-prototype.md) | Two physical phones and two laptops |
+| 2026-12-30 | `main` after [PR #65](https://github.com/ysujith728/orbit-edge-x/pull/65) | One Windows computer, generated pictures | 14 live tests passed. Next camera woken 1.9 s early. Picture to Head 13 ms, 95% within 34 ms. Head container serves the dashboard and reports healthy | Two physical phones and two laptops |
