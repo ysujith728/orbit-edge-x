@@ -54,6 +54,12 @@ def test_missing_person_is_named_by_place_reviewed_scored_and_remembered(tmp_pat
             worker.start()
         # The prediction made by one laptop wakes the camera on the other.
         assert wait_for(lambda: workers[1].status()["pace"]["phone-2"] == "waking", 12)
+
+        def shown_awake():
+            health = {row["camera_id"]: row["pace"] for row in head.view._cameras_health}
+            return health.get("phone-2") == "waking"
+
+        assert wait_for(shown_awake, 1.5)
         assert wait_for(lambda: get(f"{url}/v1/snapshot")["alerts"], 12)
         (alert,) = get(f"{url}/v1/snapshot")["alerts"]
         assert alert["detail"] == ("A person left Ground floor and was expected at First floor. "
