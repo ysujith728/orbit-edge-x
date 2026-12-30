@@ -1,4 +1,4 @@
-import { Camera, Network, Server, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Camera, Server, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { type CameraState, type Link, type Snapshot } from './contracts';
 import { currentLeader, displayStatus, telemetryStale } from './state';
 import { cameraStatus, Meter, Status } from './ui';
@@ -44,7 +44,7 @@ export function LiveMap({ snapshot, now, selected, onSelect }: {
     link.kind === 'predicted' && cameraY.has(link.source) && cameraY.has(link.target));
 
   return <section className="panel topology">
-    <header className="panel-head"><div><h2><Network size={18} /> Live map</h2><p>Cameras, laptops and the Head</p></div>
+    <header className="panel-head"><div><h2>Connections</h2><p>Cameras, laptops and the Head</p></div>
       <ul className="map-legend" aria-label="Line meanings">
         <li className="line-live">Connected</li><li className="line-waiting">Waiting</li>
         <li className="line-down">Lost</li><li className="line-predicted">Expected arrival</li>
@@ -67,7 +67,7 @@ export function LiveMap({ snapshot, now, selected, onSelect }: {
             const arriving = predicted.find((link) => link.target === camera.camera_id);
             return <article className="camera-card map-item" key={camera.camera_id} style={{ top: `${cameraY.get(camera.camera_id)}%` }}>
               <span className="camera-icon"><Camera size={18} /></span>
-              <div><strong>{camera.camera_id}</strong><small>to {camera.node_id}</small>
+              <div><strong>{snapshot.site?.cameras.find((place) => place.camera_id === camera.camera_id)?.name ?? camera.camera_id}</strong><small>{camera.camera_id} to {camera.node_id}</small>
                 <small>{linkText(links.get(`stream:${camera.camera_id}`))}</small>
                 {arriving?.expected_at_ms != null && <small className="arriving">Person {arrivalText(arriving.expected_at_ms, now)}</small>}
               </div>
