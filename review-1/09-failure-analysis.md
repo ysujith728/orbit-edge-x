@@ -17,6 +17,8 @@
 | What can go wrong | Impact | What we do about it | Status |
 |---|---|---|---|
 | Phone loses Wi-Fi or its battery dies | One camera lost | Reconnects by itself. Waiting arrivals become "could not be checked", never "missing" | Tested, local streams |
+| Configured camera never joins | A silent blind spot could look healthy | Retain configured camera in coverage denominator. Show the worker to check or flag missing registration | CORE-09 fixtures |
+| Browser loses event updates | Operator could trust an old all-clear | Mark last known state, pause coverage and await a fresh snapshot | CORE-09 reconnect tests |
 | Laptop stops | Its cameras are not analysed | Marked offline after 6 s, lines turn red, excluded from scheduling | Tested |
 | Laptop overloaded | Delay grows | Analyse only the newest picture, move new work using the forecast | Tested, synthetic |
 | Head stops | Alerts and map pause | Laptops keep analysing and save records for later | **Tested for 35 s, 0 lost** |

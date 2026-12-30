@@ -164,7 +164,9 @@ INT modules join cores together. **INT-01** is the Review 1 system: phone, lapto
 
 **Watch** is for the operator. The sentence at the top is the most important thing right now. Striped paths are places no camera can see.
 
-![Watch page during an expected arrival](images/watch-expected.png)
+Watch also counts configured feeds and routes. A laptop may still answer heartbeats while its phone is disconnected. **First gap** focuses the affected camera path. Select the worker to investigate on System.
+
+![Watch page with a generated alert and both feeds verified](images/edge-watch.png)
 
 **System** is for the technical team: connections, laptop load and the CPU forecast.
 
@@ -172,7 +174,9 @@ INT modules join cores together. **INT-01** is the Review 1 system: phone, lapto
 
 **Results** is for the review: how reliable the alerts are, delays and a report to download.
 
-![Results page with the trust score and measurements](images/results.png)
+The video comparison is an adjustable scenario. The solid bar counts metadata payloads. The striped bar estimates continuous video at the selected bitrate. See the [field guide](../review-1/field-guide.md) for physical measurements.
+
+![Results with generated input and a modelled video comparison](images/edge-traffic.png)
 
 *All pictures come from the demo with generated input.*
 
