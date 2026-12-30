@@ -12,8 +12,20 @@ Each laptop has limited CPU, memory and network. Every 2 seconds it reports how 
 | Memory | 256 MB always kept free on each laptop |
 | Storage | Outbox limited to 10,000 records or 50 MiB. Search records limited to 10,000 rows or 24 hours |
 | Network | Only metadata is sent. Transfer time is part of the placement estimate |
+| Energy | Quiet cameras are analysed less often and wake for a predicted arrival (CORE-17) |
 | Service placement | The scheduler scores each laptop and gives a reason for each refusal |
 | Task scheduling | Static, reactive and predictive methods are available for comparison |
+
+## Saving power without missing people
+
+Looking at an empty corridor 5 times a second wastes power. CORE-17 slows quiet cameras and uses the handover prediction to speed up the right one in time.
+
+| Measured on one laptop, YOLO11n, quiet still picture, 10 s | Pictures | CPU time |
+|---|---|---|
+| Fixed, 5 per second | 48 and 48 | 60.0 s and 58.9 s |
+| Paced, 1 per second when quiet | 9 and 11 | 19.0 s and 16.0 s |
+
+CPU time is used here as an estimate of energy, not a power measurement. The default quiet rate is 2 per second, which saves less. A busy camera saves nothing.
 
 ## Capacity model
 

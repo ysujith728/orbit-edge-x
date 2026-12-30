@@ -46,8 +46,9 @@ Record hardware per laptop (CPU model/cores, RAM, GPU/provider, OS, power mode, 
 |---|---|---|
 | Develop | Python, React, Git branches | One branch per module, tested alone first |
 | Test | GitHub Actions | Python 3.11 and 3.13 tests, and dashboard tests, on every pull request |
-| Package | Docker | `Dockerfile` for the Head. Runs as a normal user with a health check |
+| Package | Docker | `Dockerfile` for the Head and its dashboard. Runs as a normal user with a health check |
 | Deploy | Docker Compose, plain Python | Head and NanoMQ in containers. Workers run directly so they can open cameras |
+| Check | `python -m orbit_edge.live check` | Tests packages, tokens, ports, cameras and the Head, and says how to fix problems |
 | Monitor | Live map, heartbeats | CPU, memory, queue, FPS, delay and waiting records every 2 s |
 | Update | Git tags | Stop one worker, update, restart and check the map before the next |
 | Roll back | Previous Git tag or image | Restart the old version. Waiting records stay in the outbox |
