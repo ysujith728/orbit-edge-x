@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BellRing, Search } from 'lucide-react';
-import { type Alert, type SearchAnswer, type WhatIfAnswer } from './contracts';
+import { type Alert, type SearchAnswer, type Verdict, type WhatIfAnswer } from './contracts';
+import { ago, clock, message } from './format';
 import { type DashboardSource } from './source';
 
 const reasons: Record<string, string> = {
@@ -12,22 +12,38 @@ const verdicts: Record<string, string> = {
   some_cameras_lost: 'Some cameras would be lost.', all_cameras_lost: 'All of its cameras would be lost.',
 };
 
-function clock(ms: number): string {
-  return new Date(ms).toLocaleTimeString('en-GB');
+const verdictText: Record<Verdict, string> = { real: 'Really did not arrive', false_alarm: 'False alarm', unclear: 'Not sure' };
+
+function AlertCard({ alert, source, now }: { alert: Alert; source: DashboardSource; now: number }) {
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function review(verdict: Verdict) {
+    setBusy(true); setError(null);
+    try { await source.review(alert.id, verdict, note); } catch (reason) { setError(message(reason)); }
+    setBusy(false);
+  }
+
+  const asks = !alert.review && alert.status !== 'unverifiable';
+  return <article className={`alert alert-${alert.review ? 'reviewed' : alert.status}`}>
+    <div className="alert-head"><strong>{alert.title}</strong><time dateTime={new Date(alert.timestamp_ms).toISOString()}>{ago(alert.timestamp_ms, now)}</time></div>
+    <p>{alert.detail}</p>
+    {asks && <><div className="verdicts" role="group" aria-label="What did you find?">{(Object.keys(verdictText) as Verdict[]).map((verdict) =>
+      <button key={verdict} disabled={busy} onClick={() => review(verdict)}>{verdictText[verdict]}</button>)}</div>
+      <input aria-label="Note" value={note} maxLength={200} placeholder="Add a note first (optional)" onChange={(event) => setNote(event.target.value)} /></>}
+    {alert.review && <p className="verdict"><b>{verdictText[alert.review.verdict]}</b>{alert.review.note && `: ${alert.review.note}`}</p>}
+    {error && <small role="alert">{error}</small>}
+    {alert.synthetic && <small>From generated pictures</small>}
+  </article>;
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : 'Request failed';
-}
-
-export function Alerts({ alerts }: { alerts: Alert[] }) {
-  return <section className="panel alerts"><header className="panel-head"><div><h2><BellRing size={18} /> Safety alerts</h2><p>People expected at a camera who were not seen</p></div></header>
-    <div className="timeline-events" aria-live="polite">
-      {alerts.length ? alerts.map((alert) => <article className={`alert alert-${alert.status}`} key={alert.id}>
-        <div className="event-heading"><strong>{alert.title}</strong><time dateTime={new Date(alert.timestamp_ms).toISOString()}>{clock(alert.timestamp_ms)}</time></div>
-        <p>{alert.detail}</p>{alert.synthetic && <small>Synthetic demo data</small>}
-      </article>) : <div className="empty">No alerts.</div>}
-    </div>
+export function Alerts({ alerts, source, now }: { alerts: Alert[]; source: DashboardSource; now: number }) {
+  // Unanswered alerts stay on top until someone says what they found.
+  const waiting = (alert: Alert) => !alert.review && alert.status === 'missing';
+  const ordered = [...alerts.filter(waiting), ...alerts.filter((alert) => !waiting(alert))];
+  return <section className="panel alerts"><header className="panel-head"><div><h2>Alerts</h2><p>Check the place, then say what you found.</p></div></header>
+    <div className="scroll">{ordered.length ? ordered.map((alert) => <AlertCard key={alert.id} alert={alert} source={source} now={now} />) : <div className="empty">No alerts.</div>}</div>
   </section>;
 }
 
@@ -45,7 +61,7 @@ export function AskPanel({ source }: { source: DashboardSource }) {
     setBusy(false);
   }
 
-  return <section className="panel ask"><header className="panel-head"><div><h2><Search size={18} /> Ask the cameras</h2><p>Each laptop searches its own records. No video is sent.</p></div></header>
+  return <section className="panel ask"><header className="panel-head"><div><h2>Ask the cameras</h2><p>Each laptop searches its own records. No video is sent.</p></div></header>
     <form className="ask-form" onSubmit={submit}>
       <input aria-label="Question" value={text} maxLength={200} onChange={(event) => setText(event.target.value)} />
       <button type="submit" disabled={busy}>{busy ? 'Asking' : 'Ask'}</button>
