@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from pydantic import ValidationError
 
+from orbit_edge.http_body import discard_body, read_body
+
 from .models import Heartbeat, NodeRegistration, SessionRequest
 from .registry import (
     AuthenticationError,
@@ -27,6 +29,7 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
         timeout = 5
 
         def reply(self, status: int, data: dict):
+            discard_body(self)
             encoded = json.dumps(data).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -53,7 +56,7 @@ def create_server(host: str, port: int, registry: ClusterRegistry) -> ThreadingH
                 raise PayloadTooLarge("membership request exceeds size limit")
             if length <= 0:
                 raise ValueError("invalid body size")
-            body = self.rfile.read(length)
+            body = read_body(self, length)
             if len(body) != length:
                 raise ValueError("incomplete request body")
             return json.loads(body)

@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from orbit_edge.http_body import discard_body, read_body
+
 from .interface import TaskExecutor
 from .models import (
     DEFAULT_MAX_BODY_BYTES,
@@ -250,6 +252,7 @@ def create_server(host: str, port: int, state: PeerServerState) -> ThreadingHTTP
         timeout = 5
 
         def reply(self, status: int, data: dict[str, Any], *, close: bool = False) -> None:
+            discard_body(self)
             encoded = json.dumps(data).encode("utf-8")
             try:
                 self.send_response(status)
@@ -280,7 +283,7 @@ def create_server(host: str, port: int, state: PeerServerState) -> ThreadingHTTP
                 raise PayloadTooLargeError(
                     f"request body exceeds {state.max_body_bytes} bytes"
                 )
-            body = self.rfile.read(length)
+            body = read_body(self, length)
             if len(body) != length:
                 raise ContractError("incomplete request body")
             try:
