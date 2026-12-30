@@ -1,8 +1,8 @@
 # Statement of Requirements
 
-**Version 1.2 · owner: all members · 30 December 2026**
+**Version 1.3 · owner: all members · 30 December 2026**
 
-Version 1.2 adds SOR-22 to SOR-25. Version 1.1 added SOR-18 to SOR-21 and named campus and event safety as the main use case. New to the project? Read the [project guide](../docs/GUIDE.md) first.
+Version 1.3 clarifies the evidence for SOR-12, SOR-17 and SOR-19. The wire format stays at v1. Version 1.2 added SOR-22 to SOR-25. New to the project? Read the [project guide](../docs/GUIDE.md) first.
 
 ## SOR-00 — Objective and scope
 
@@ -42,6 +42,14 @@ Core scope includes dynamic membership, telemetry, scheduling, adaptive local an
 | SOR-21 | Rehearse a laptop failure with the real scheduler without changing live state | Phone 1 would move to laptop B | Sujith C16 |
 | SOR-22 | Analyse quiet cameras slowly and wake the next camera before a predicted arrival | Phone 2 speeds up 2 seconds early | Sujith C17 |
 | SOR-23 | Keep alerts across restarts, record operator reviews, and report measured results without inventing values | 8 real alerts and 1 false give 89% precision | Sujith C18 |
+
+## Review 1 acceptance details
+
+| Requirement | Evidence | Owner |
+|---|---|---|
+| SOR-12, NFR-10 | Keep configured feeds in the count even before a worker joins. Show a camera outage separately from a worker outage. Pause the overview during resynchronization. [C09-T07–T09](core/core-09-command-center/TEST-CASES.md) | Sujith |
+| SOR-17 | Label model assumptions, generated inputs and observations separately. Compare the Head payload counter with a model on screen and use independent interface measurements for the LAN claim. [Field protocol](../review-1/field-guide.md) | Vignesh and Harshith |
+| SOR-19 | Score visible and blind walks separately against a paired timer. Record missed detections even if no alert exists. [C14-T06](core/core-14-missing-arrival/TEST-CASES.md) | Sujith and Bhavith |
 
 ## Requirements for after Review 1
 

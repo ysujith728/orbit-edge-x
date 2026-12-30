@@ -2,6 +2,8 @@
 
 Every result says whether its input was real or generated. Nothing here is a claim about accuracy on real scenes.
 
+Use the [field guide](field-guide.md) to reproduce the coverage dashboard, score the paired walk trial and record LAN measurements. Physical rows are blank until observed.
+
 ## What the rubric asks and where it is shown
 
 | Requirement | What we show |
@@ -84,7 +86,7 @@ Input: synthetic worker readings.
 
 **Early wake time.** Input: generated walkers. The camera at phone 2 was woken 1.9 s before the person appeared (middle value of 3 arrivals).
 
-**Power saving.** Input: one quiet still picture sent as live video, real YOLO11n on the CPU, 10 seconds per run, order mixed.
+**CPU time.** Input: one quiet still picture sent as live video, real YOLO11n on the CPU, 10 seconds per run, order mixed.
 
 | Mode | Pictures analysed | CPU time |
 |---|---|---|
