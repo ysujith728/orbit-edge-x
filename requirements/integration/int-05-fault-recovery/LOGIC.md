@@ -1,6 +1,7 @@
-# INT-05 — Integration flow
+# INT-05 — Processing logic
 
-1. Pin accepted component revisions (C08 + C12 + C01 + C09 + INT-04); wire adapters using shared contract fields.
-2. Integrate durable events, authority store, membership and UI; demonstrate controlled worker/head outage, safe degraded operation, resnapshot. Harshith reviews epoch semantics.
-3. Trigger the expected failure or degraded path and observe the end-to-end behavior, then restore the testbed.
-4. Capture actual outcomes, timing, topology and component commits.
+1. Record a normal period.
+2. Break one thing.
+3. Record when analysis, alerts and the dashboard return.
+4. Repair it and check for lost or repeated records.
+5. Repeat five times for each failure.

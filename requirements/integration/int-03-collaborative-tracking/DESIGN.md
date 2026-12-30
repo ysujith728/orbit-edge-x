@@ -1,7 +1,13 @@
-# INT-03 — Design and interfaces
+# INT-03 — Design
 
-Integrate C02 + C06 + C10 + C05. Use the [shared contracts](../../../architecture/contracts.md) and preserve component ownership.
+Location: `orbit_edge/live/` with CORE-10.
 
-Connect capture and tracker, send compact track events to association, calculate topology hint. Compare actual controlled A→B journey to annotation.
+| Boundary | Design |
+|---|---|
+| Input | CORE-02, CORE-05, CORE-06, CORE-10, CORE-14 and CORE-18 |
+| Output | Live alerts for the right person, and a measured score |
+| Shared types | [Communication contracts](../../../architecture/contracts.md) |
 
-Require component commit references and a reproducible test environment. Run fixture and physical/network modes separately where applicable.
+Keep the decision logic free of network and clock calls, so that tests can supply both. The live system connects it afterwards.
+
+[PRD](PRD.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)

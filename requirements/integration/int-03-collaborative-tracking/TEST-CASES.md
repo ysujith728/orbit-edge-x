@@ -1,7 +1,10 @@
-# INT-03 — Acceptance checks
+# INT-03 — Acceptance cases
 
-Pass known route, ambiguous object and expired hint; measure association precision/recall and ID switches, record failure observations.
+| Case | Situation | Expected result |
+|---|---|---|
+| I03-T01 | 4 people, one stops | One alert, for the right person |
+| I03-T02 | Two people swap order | No alert |
+| I03-T03 | Phone 2 restarts during the walk | "Could not be checked" |
+| I03-T04 | 40 labelled group walks | At least 85% of alerts right and 80% of problems caught, with counts |
 
-- Confirm both sides process the same correlation IDs and compatible contract version.
-- Record actual output and failed cases; no simulated event is reported as physical hardware proof.
-- File cross-component regressions against the relevant owner and rerun the gate after fixes.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).

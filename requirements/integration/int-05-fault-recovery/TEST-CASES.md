@@ -1,7 +1,10 @@
-# INT-05 — Acceptance checks
+# INT-05 — Acceptance cases
 
-Kill leader, verify majority election and stale command rejection. Lose majority, verify freeze and local events; restore and replay, ensure duplicate count and cleanup.
+| Case | Situation | Expected result |
+|---|---|---|
+| I05-T01 | Worker, Head, phone, Wi-Fi and Head with worker, one at a time | Watched again within 30 s, or a clear message says why not |
+| I05-T02 | Records after each failure | None lost and none counted twice |
+| I05-T03 | An arrival that was pending | Still completed or alerted |
+| I05-T04 | Two of three laptops lost | Remaining laptop keeps analysing and says that coordination has stopped |
 
-- Confirm both sides process the same correlation IDs and compatible contract version.
-- Record actual output and failed cases; no simulated event is reported as physical hardware proof.
-- File cross-component regressions against the relevant owner and rerun the gate after fixes.
+Record the date, code version, devices, input type and measured values in the [build notes](BUILD-NOTES.md).
