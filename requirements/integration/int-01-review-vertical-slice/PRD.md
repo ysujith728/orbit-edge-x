@@ -1,9 +1,20 @@
-# INT-01 — Two laptops, actual source/fixture, worker metadata and telemetry via real transport
+# INT-01 — Live edge slice: phone, laptop, Head and dashboard
 
-Owner **Sujith** · reviewer Harshith · due 2027-01-04 · SORs SOR-01,02,04,09,17
+Owner **Sujith** · reviewer Harshith · due 2027-01-04 · SORs SOR-01,02,04,05,07,09,10,12,17 to 21
 
-Prerequisites: C01 + C02 + C03 + C04. Start fixtures immediately, connect actual modules after component acceptance. Connect registry, event adapter and capture pipeline; verify enrollment, heartbeat and Head receipt on two authorized LAN devices. Keep starter as fallback if component unready.
+This is the Review 1 system. It joins CORE-01 to CORE-09 and CORE-13 to CORE-16.
 
-Acceptance: Start Head and worker, send 20 events, inspect identities and telemetry; reject wrong token; capture timing, exact topology and actual camera vs fixture mode.
+**Example.** Two phones stream to two laptops. A teammate walks from one to the other, then stops half way on a second walk. The dashboard shows the first arrival and alerts for the second.
 
-[Design](DESIGN.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md)
+## Acceptance
+
+| Check | One computer | Two laptops with phones |
+|---|---|---|
+| Laptops join, and a wrong token is refused | Passed | Pending |
+| At least 20 records reach the Head with the correct laptop and camera | Passed | Pending |
+| Live CPU, memory, FPS and delay are shown | Passed | Pending |
+| An arrival and a missing arrival are told apart | Passed, generated pictures | Pending |
+| A stopped laptop turns red within about 6 s | Passed | Pending |
+| No records are lost when the Head stops for 30 s | Passed, 35 s | Pending |
+
+[Design](DESIGN.md) · [Logic](LOGIC.md) · [Test cases](TEST-CASES.md) · [Build notes](BUILD-NOTES.md) · [Setup guide](../../../docs/SETUP.md)
