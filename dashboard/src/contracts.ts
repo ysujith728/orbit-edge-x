@@ -58,6 +58,65 @@ export interface Alert {
   title: string;
   detail: string;
   synthetic: boolean;
+  source_camera_id: string | null;
+  target_camera_id: string | null;
+  hidden_area: string | null;
+  review: Review | null;
+}
+
+export type Verdict = 'real' | 'false_alarm' | 'unclear';
+
+export interface Review {
+  verdict: Verdict;
+  note: string;
+  at_ms: number;
+}
+
+export interface CameraHealth {
+  camera_id: string;
+  kind: string;
+  pace: string | null;
+  target_fps: number | null;
+  analysed: number | null;
+  frames_skipped: number;
+  reconnects: number;
+}
+
+export interface Site {
+  name: string;
+  cameras: { camera_id: string; name: string; x: number; y: number }[];
+  routes: { source: string; target: string; hidden_area: string | null; max_ms: number }[];
+}
+
+export interface HistoryRow {
+  at_ms: number;
+  cpu_pct: number | null;
+  forecast_pct: number | null;
+  inference_ms: number | null;
+  rtt_ms: number | null;
+}
+
+export type History = Record<string, HistoryRow[]>;
+
+export interface Spread {
+  samples: number;
+  median: number;
+  p95: number;
+}
+
+export interface Report {
+  site: string;
+  duration_s: number;
+  synthetic: boolean | null;
+  totals: { records: number; duplicates: number; replayed: number; text_bytes: number; pictures_analysed: number };
+  delay_ms: Spread | null;
+  wake_lead_ms: Spread | null;
+  arrivals: { pending: number; arrived: number; missing: number; arrived_late: number; unverifiable: number };
+  score: {
+    real: number; false_alarm: number; unclear: number; unreviewed: number; missed: number;
+    precision: number | null; recall: number | null;
+  };
+  nodes: { node_id: string; times_offline: number; cpu_pct: Spread | null; inference_ms: Spread | null; rtt_ms: Spread | null }[];
 }
 
 /** A fixed Head is a separate process; an elected one is also a node. */
@@ -95,6 +154,8 @@ export interface Snapshot {
   head: HeadInfo | null;
   links: Link[];
   alerts: Alert[];
+  camera_health: CameraHealth[];
+  site: Site | null;
 }
 
 type Change =
@@ -106,7 +167,8 @@ type Change =
   | { kind: 'leader'; leader_id: string | null }
   | { kind: 'activity'; activity: Activity }
   | { kind: 'links'; links: Link[] }
-  | { kind: 'alert'; alert: Alert };
+  | { kind: 'alert'; alert: Alert }
+  | { kind: 'camera_health'; cameras: CameraHealth[] };
 
 export type Delta = Change & { schema_version: 1; sequence: number; timestamp_ms: number };
 
@@ -241,6 +303,87 @@ function alert(value: unknown): Alert {
     id: string(item.id), status: enumeration(item.status, ['missing', 'arrived_late', 'unverifiable'] as const),
     timestamp_ms: timestamp(item.timestamp_ms), title: string(item.title), detail: string(item.detail),
     synthetic: boolean(item.synthetic),
+    source_camera_id: nullable(item.source_camera_id, string),
+    target_camera_id: nullable(item.target_camera_id, string),
+    hidden_area: nullable(item.hidden_area, string),
+    review: nullable(item.review, (entry) => {
+      const row = object(entry);
+      return {
+        verdict: enumeration(row.verdict, ['real', 'false_alarm', 'unclear'] as const),
+        note: typeof row.note === 'string' ? row.note.slice(0, 200) : '', at_ms: timestamp(row.at_ms),
+      };
+    }),
+  };
+}
+
+function cameraHealth(value: unknown): CameraHealth {
+  const item = object(value);
+  return {
+    camera_id: string(item.camera_id), kind: string(item.kind), pace: nullable(item.pace, string),
+    target_fps: nullable(item.target_fps, number), analysed: nullable(item.analysed, integer),
+    frames_skipped: integer(item.frames_skipped), reconnects: integer(item.reconnects),
+  };
+}
+
+function site(value: unknown): Site {
+  const item = object(value);
+  return {
+    name: string(item.name),
+    cameras: array(item.cameras, (entry) => {
+      const row = object(entry);
+      return { camera_id: string(row.camera_id), name: string(row.name), x: number(row.x, 100), y: number(row.y, 100) };
+    }),
+    routes: array(item.routes, (entry) => {
+      const row = object(entry);
+      return { source: string(row.source), target: string(row.target), hidden_area: nullable(row.hidden_area, string), max_ms: number(row.max_ms) };
+    }),
+  };
+}
+
+export function parseHistory(value: unknown): History {
+  const measured = (entry: unknown) => nullable(entry, number);
+  return Object.fromEntries(Object.entries(object(object(value).nodes)).map(([node, rows]) => [node, array(rows, (entry) => {
+    const row = object(entry);
+    return {
+      at_ms: timestamp(row.at_ms), cpu_pct: measured(row.cpu_pct), forecast_pct: measured(row.forecast_pct),
+      inference_ms: measured(row.inference_ms), rtt_ms: measured(row.rtt_ms),
+    };
+  })]));
+}
+
+function spread(value: unknown): Spread {
+  const item = object(value);
+  return { samples: integer(item.samples), median: number(item.median), p95: number(item.p95) };
+}
+
+export function parseReport(value: unknown): Report {
+  const item = object(value);
+  const totals = object(item.totals);
+  const arrivals = object(item.arrivals);
+  const score = object(item.score);
+  return {
+    site: string(item.site), duration_s: integer(item.duration_s), synthetic: nullable(item.synthetic, boolean),
+    totals: {
+      records: integer(totals.records), duplicates: integer(totals.duplicates), replayed: integer(totals.replayed),
+      text_bytes: integer(totals.text_bytes), pictures_analysed: integer(totals.pictures_analysed),
+    },
+    delay_ms: nullable(item.delay_ms, spread), wake_lead_ms: nullable(item.wake_lead_ms, spread),
+    arrivals: {
+      pending: integer(arrivals.pending), arrived: integer(arrivals.arrived), missing: integer(arrivals.missing),
+      arrived_late: integer(arrivals.arrived_late), unverifiable: integer(arrivals.unverifiable),
+    },
+    score: {
+      real: integer(score.real), false_alarm: integer(score.false_alarm), unclear: integer(score.unclear),
+      unreviewed: integer(score.unreviewed), missed: integer(score.missed),
+      precision: nullable(score.precision, (entry) => number(entry, 1)), recall: nullable(score.recall, (entry) => number(entry, 1)),
+    },
+    nodes: array(item.nodes, (entry) => {
+      const row = object(entry);
+      return {
+        node_id: string(row.node_id), times_offline: integer(row.times_offline), cpu_pct: nullable(row.cpu_pct, spread),
+        inference_ms: nullable(row.inference_ms, spread), rtt_ms: nullable(row.rtt_ms, spread),
+      };
+    }),
   };
 }
 
@@ -300,6 +443,8 @@ export function parseSnapshot(value: unknown): Snapshot {
     head: nullable(item.head, head),
     links: unique(array(item.links ?? [], link), (entry) => entry.id),
     alerts: recentAlerts(unique(array(item.alerts ?? [], alert), (entry) => entry.id)),
+    camera_health: unique(array(item.camera_health ?? [], cameraHealth), (entry) => entry.camera_id),
+    site: nullable(item.site, site),
   };
 }
 
@@ -318,6 +463,7 @@ export function parseDelta(value: unknown): Delta {
     case 'leader': return { ...envelope, kind: item.kind, leader_id: nullable(item.leader_id, string) };
     case 'activity': return { ...envelope, kind: item.kind, activity: activity(item.activity) };
     case 'links': return { ...envelope, kind: item.kind, links: unique(array(item.links, link), (entry) => entry.id) };
+    case 'camera_health': return { ...envelope, kind: item.kind, cameras: unique(array(item.cameras, cameraHealth), (entry) => entry.camera_id) };
     case 'alert': return { ...envelope, kind: item.kind, alert: alert(item.alert) };
     default: throw new Error('Unsupported event kind');
   }
