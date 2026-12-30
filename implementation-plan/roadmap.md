@@ -4,7 +4,7 @@ Dates are the team's proposed targets, with Review 1 tentatively on 6–7 Januar
 
 ## The plan in short
 
-**Until Review 1** the goal is one reliable, well-measured demonstration. Sujith finishes the code, and the team checks and presents.
+**Until Review 1** the goal is one reliable, well-measured demonstration. The [field guide](../review-1/field-guide.md) assigns the coverage review, independent walk labels, paired resource measurements and recovery drills. Freeze the demo revision by 2 January, collect physical evidence by 4 January and rehearse twice on 5 January.
 
 **After Review 1** each member builds in their own area, in this order of value:
 
@@ -115,7 +115,9 @@ flowchart LR
     I04 --> I06
     I05 --> I06
     C11[C11 Picture quality] --> I06
-    C20 --> I06
+    C17 --> I06
+    C18 --> I06
+    C20 -. optional comparison .-> I06
 ```
 
 Every feature core has fixture-based entry points so the connectors do not block individual work. Integration owners coordinate peer modules, track regressions and own verification rather than duplicating the component code.

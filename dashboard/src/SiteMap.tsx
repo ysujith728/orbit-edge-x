@@ -30,9 +30,14 @@ export function routes(snapshot: Snapshot, now: number): RouteView[] {
     const waiting = snapshot.links
       .filter((link) => link.kind === 'predicted' && between(link) && link.expected_at_ms !== null)
       .sort((a, b) => a.expected_at_ms! - b.expected_at_ms!)[0];
-    const alert = snapshot.alerts.find((entry) => openAlert(entry) && between({ source: entry.source_camera_id, target: entry.target_camera_id }));
+    const alerts = snapshot.alerts.filter((entry) => openAlert(entry) && between({ source: entry.source_camera_id, target: entry.target_camera_id }));
+    const alert = alerts.find(entry => entry.status === 'missing') ?? alerts[0];
     const base = { id: `${route.source}>${route.target}`, from, to, area: route.hidden_area ?? 'No camera here' };
     if (alert?.status === 'missing') return [{ ...base, state: 'missing' as const, label: 'Not arrived. Check here', progress: null }];
+    if (waiting && [route.source, route.target].some(id => {
+      const camera = snapshot.cameras.find(c => c.camera_id === id);
+      return !camera || cameraStatus(camera, snapshot, now) !== 'active';
+    })) return [{ ...base, state: 'unverifiable', label: 'Check camera coverage', progress: null }];
     if (waiting) {
       const left = waiting.expected_at_ms! - now;
       return [{
@@ -61,7 +66,7 @@ export function SiteMap({ snapshot, now }: { snapshot: Snapshot; now: number }) 
   const paths = routes(snapshot, now);
   return <section className="panel site" aria-label="Site map">
     <header className="panel-head"><div><h2>{snapshot.site?.name ?? 'Site map'}</h2>
-      <p>Striped paths are places no camera can see.</p></div></header>
+      <p>Striped paths are places no camera can see.</p></div><span className="map-key">Site map</span></header>
     <div className="site-body"><div className="site-map">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {paths.map(({ id, from, to, state }) => <g key={id} className={`route route-${state}`}>

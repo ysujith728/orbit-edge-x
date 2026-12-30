@@ -4,6 +4,8 @@ import {
 } from 'lucide-react';
 import { type Activity, type History, type NodeState, type Snapshot } from './contracts';
 import { CpuChart } from './Charts';
+import { coverage } from './coverage';
+import { CoveragePanel, Overview } from './CoveragePanel';
 import { fixtureSource, type FixtureScenario } from './fixture';
 import { ago, clock } from './format';
 import { LiveMap } from './LiveMap';
@@ -13,13 +15,15 @@ import { Results } from './Results';
 import { routes, SiteMap } from './SiteMap';
 import { liveSource, type DashboardSource } from './source';
 import { displayStatus, telemetryStale } from './state';
-import { cameraStatus, Status } from './ui';
+import { Status } from './ui';
 import './styles.css';
+import './operations.css';
 
 const EMPTY: MonitorState = { connection: 'connecting', snapshot: null, message: null };
 const DEV_PORT = '5173';
 const scenarios: { value: FixtureScenario; label: string }[] = [
   { value: 'normal', label: 'Typical day' }, { value: 'no-leader', label: 'No Head' },
+  { value: 'blind', label: 'Camera outage' },
   { value: 'stale', label: 'Silent laptop' }, { value: 'gap', label: 'Missing update' },
   { value: 'disconnect', label: 'Connection loss' },
 ];
@@ -76,17 +80,19 @@ function beep() {
   } catch { /* the alert is still shown on screen */ }
 }
 
-export function headline(snapshot: Snapshot, now: number): { tone: 'good' | 'expected' | 'warn' | 'bad'; title: string; detail: string } {
+export function headline(snapshot: Snapshot, now: number, data = coverage(snapshot, now)): { tone: 'good' | 'expected' | 'warn' | 'bad'; title: string; detail: string } {
   const open = snapshot.alerts.filter((alert) => alert.status === 'missing' && !alert.review);
-  const laptops = snapshot.nodes.filter((node) => displayStatus(node, now) === 'active').length;
-  const cameras = snapshot.cameras.filter((camera) => cameraStatus(camera, snapshot, now) === 'active').length;
-  const health = `${laptops} of ${snapshot.nodes.length} laptops and ${cameras} of ${snapshot.cameras.length} cameras are working.`;
+  const gap = data.rows.find(row => !row.verified);
+  const health = gap ? `${gap.name} · ${gap.reason}. ${gap.areas.join(' · ')}` : 'No open missing-arrival alerts.';
   if (open.length) {
     const area = open[0].hidden_area;
-    return { tone: 'bad', title: open.length === 1 ? (area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.') : `${open.length} people did not arrive. Please check.`, detail: health };
+    return { tone: 'bad', title: open.length === 1 ? (area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.') : `${open.length} arrivals need checking.`, detail: 'Verify the location with a volunteer, then record the outcome.' };
   }
   if (!snapshot.nodes.length) return { tone: 'warn', title: 'Waiting for laptops to join.', detail: 'Start a worker on each laptop.' };
-  if (laptops < snapshot.nodes.length || cameras < snapshot.cameras.length) return { tone: 'warn', title: 'Part of the site is not being watched.', detail: health };
+  if (!data.head) return { tone: 'warn', title: 'Coordination unavailable.', detail: 'Check the Head before relying on arrival alerts.' };
+  if (!data.rows.length) return { tone: 'warn', title: 'No cameras registered.', detail: 'Connect a camera to a worker.' };
+  if (gap || data.active < snapshot.nodes.length) return { tone: 'warn', title: 'Check site coverage.', detail: gap ? health : 'Check inactive workers on System.' };
+  if (!data.total) return { tone: 'warn', title: 'No routes configured.', detail: 'Arrival checks need a route between two cameras.' };
   const due = routes(snapshot, now).filter((route) => route.state === 'expected' || route.state === 'late');
   if (due.length) return { tone: 'expected', title: `Someone is on the way to ${due[0].to.name}.`, detail: health };
   return { tone: 'good', title: 'All clear.', detail: health };
@@ -150,7 +156,10 @@ export default function App() {
   const snapshot = state.snapshot;
   const history = useHistory(source, page === 'system' && snapshot !== null);
   const node = snapshot?.nodes.find((entry) => entry.node_id === selected) ?? snapshot?.nodes[0];
-  const summary = snapshot && headline(snapshot, now);
+  const data = snapshot && coverage(snapshot, now);
+  const summary = snapshot && data && headline(snapshot, now, data);
+  const paused = state.connection !== 'connected';
+  const origin = mode === 'fixture' ? 'Sample' : snapshot?.camera_health.some(h => h.kind === 'synthetic') ? 'Generated input' : 'Head feed';
   const open = snapshot?.alerts.filter((alert) => alert.status === 'missing' && !alert.review) ?? [];
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -164,7 +173,7 @@ export default function App() {
     if (!snapshot) return;
     const ids = new Set(openIds.split(',').filter(Boolean));
     if (heard.current?.source === source && sound === 'on' && [...ids].some((id) => !heard.current!.ids.has(id))) beep();
-    heard.current = { source, ids: new Set([...(heard.current?.source === source ? heard.current.ids : []), ...ids]) };
+    heard.current = { source, ids };
   }, [openIds, source, sound, snapshot === null]);
 
   function connectLive(event: React.FormEvent) {
@@ -178,10 +187,10 @@ export default function App() {
   return <div className="app">
     <header className="top">
       <div className="brand"><Network size={22} aria-hidden="true" /><strong>ORBIT-EDGE X</strong></div>
-      <nav aria-label="Pages">{pages.map(([id, label]) => <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
+      <nav aria-label="Pages">{pages.map(([id, label]) => <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); window.scrollTo(0, 0); }}>
         {label}{id === 'watch' && open.length > 0 && <b aria-label={`${open.length} open alerts`}>{open.length}</b>}</button>)}</nav>
       <div className="tools">
-        <span className="link-state"><Status value={state.connection} /></span>
+        <span className="input-kind">{origin}</span><span className="link-state"><Status value={state.connection} /></span>
         <button className="icon" aria-pressed={sound === 'on'} aria-label="Alert sound" title="Alert sound" onClick={() => { if (sound !== 'on') beep(); setSound(sound === 'on' ? 'off' : 'on'); }}>{sound === 'on' ? <Bell size={18} /> : <BellOff size={18} />}</button>
         <button className="icon" aria-pressed={projector === 'on'} aria-label="Projector size" title="Projector size" onClick={() => setProjector(projector === 'on' ? 'off' : 'on')}><Maximize size={18} /></button>
         <button className="icon" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
@@ -189,10 +198,19 @@ export default function App() {
     </header>
     <main>
       {state.message && <div className="notice connection-alert" role="status"><WifiOff size={18} /> {state.message}. Trying again.</div>}
-      {!snapshot || !summary ? <section className="panel waiting"><h1>Waiting for the Head</h1><p>{mode === 'live' ? `No answer yet from ${apiUrl}. Check that the Head is running.` : 'Loading sample data.'}</p></section> : <>
-        <div className={`headline headline-${summary.tone}`} role="status"><h1>{summary.title}</h1><p>{summary.detail}</p></div>
-        {page === 'watch' && <div className="watch"><SiteMap snapshot={snapshot} now={now} />
-          <div className="side"><Alerts alerts={snapshot.alerts} source={source} now={now} /><AskPanel source={source} /></div></div>}
+      {!snapshot || !summary || !data ? <section className="panel waiting"><h1>Waiting for the Head</h1><p>{mode === 'live' ? `No answer yet from ${apiUrl}. Check that the Head is running.` : 'Loading sample data.'}</p></section> : <>
+        <div className={`headline headline-${paused ? 'warn' : summary.tone}`} role="status">
+          <div><h1>{paused ? 'Updates paused. Check the Head.' : summary.title}</h1>
+            <p>{paused ? 'Last known state only. Waiting for a fresh snapshot.' : summary.detail}</p></div>
+          <time dateTime={new Date(snapshot.timestamp_ms).toISOString()}>Last update <b>{clock(snapshot.timestamp_ms)}</b></time>
+        </div>
+        {page === 'watch' && <>
+          {!paused && <Overview data={data} workers={snapshot.nodes.length} />}
+          <div className="watch"><SiteMap snapshot={snapshot} now={now} />
+          <div className="side"><Alerts alerts={snapshot.alerts} source={source} now={now} /><AskPanel source={source} /></div></div>
+          {!paused && <CoveragePanel data={data} inspect={id => { setSelected(id); setPage('system'); window.scrollTo(0, 0); }} />}
+          <Timeline snapshot={snapshot} />
+        </>}
         {page === 'system' && <><div className="system"><LiveMap snapshot={snapshot} now={now} selected={node?.node_id ?? null} onSelect={setSelected} />
           <NodeDetail node={node} now={now} source={source} history={history} /></div><Timeline snapshot={snapshot} /></>}
         {page === 'results' && <Results source={source} snapshot={snapshot} />}

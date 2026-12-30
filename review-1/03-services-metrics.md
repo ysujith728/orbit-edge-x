@@ -49,9 +49,11 @@
 | Throughput | Pictures analysed per second across all laptops | Pending |
 | CPU and memory use | CORE-03 samples every 2 s | Available live |
 | Network use | Bytes on the network interface, with and without video | Pending |
-| Energy | CPU seconds, labelled as an estimate. Battery reading if available | **About 70% less on a quiet scene**, one laptop, real detector |
-| Early wake time | Arrival time minus wake time | **1.9 s**, generated walkers. Physical walks pending |
+| Compute cost and energy | CPU seconds per run. Measure joules separately if available | **About 70% less CPU time on a quiet scene**, one laptop, real detector. Energy unavailable |
+| Wake request lead | Arrival time minus the time the Head first served the wake hint | **1.9 s**, generated walkers. Actual worker acceleration needs a separate observation |
+| Route coverage | Routes with both ends verified / configured routes | Live dashboard. No routes means unavailable. Coverage cannot establish detection accuracy |
+| Head payload rate | 8 × counted track and stream body bytes / elapsed seconds | Results scenario. Excludes phone video, control overhead and other traffic |
 
-The Results page and `python -m orbit_edge.live report` calculate most of these automatically.
+The Results page and `python -m orbit_edge.live report` summarize the current run. Use independent ground truth and [paired measurements](field-guide.md) for accuracy and traffic. Save the report before a Head restart. Delay statistics exclude delayed records classified as replays.
 
 Targets are our starting goals and may be revised after the pilot. Definitions and the comparison method are in the [evaluation protocol](../research/evaluation.md).
