@@ -1,6 +1,8 @@
 # Statement of Requirements
 
-**Version 1.0 · owner: all members · 19 December 2026**
+**Version 1.1 · owner: all members · 30 December 2026**
+
+Version 1.1 adds SOR-18 to SOR-21 and names campus and event safety as the main use case. New to the project? Read the [project guide](../docs/GUIDE.md) first.
 
 ## SOR-00 — Objective and scope
 
@@ -29,6 +31,15 @@ Core scope includes dynamic membership, telemetry, scheduling, adaptive local an
 | SOR-15 | Provide selective workload rescue after failure for externally accessible streams or eligible tasks; built-in camera loss marked unavailable | INT-04/05 |
 | SOR-16 | Assess LF Edge and test a NanoMQ metadata transport adapter against HTTP direct transport | Harshith C04 |
 | SOR-17 | Deliver review report, evidence, reproducible demo and core handover documentation | All, INT-01/06 |
+
+## Requirements added for the safety use case
+
+| ID | Requirement / acceptance evidence | Example | Owner / core |
+|---|---|---|---|
+| SOR-18 | Read phone cameras continuously, analyse the newest frame and reconnect after a drop | A 30 FPS phone never falls behind a slower detector | Sujith C13 |
+| SOR-19 | Alert when an expected person does not reach the next camera, and say so when it cannot be checked | Left phone 1, never reached phone 2 | Sujith C14 |
+| SOR-20 | Search records on every laptop by object, colour and time without moving video | `red backpack last 10 minutes` | Sujith C15 |
+| SOR-21 | Rehearse a laptop failure with the real scheduler without changing live state | Phone 1 would move to laptop B | Sujith C16 |
 
 ## Nonfunctional requirements
 
