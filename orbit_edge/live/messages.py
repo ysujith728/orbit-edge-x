@@ -22,10 +22,21 @@ class StreamReport(BaseModel):
     frames_received: Count
     frames_skipped: Count
     reconnects: Count
+    pace: Literal["steady", "active", "waking", "on_guard", "idle"] | None = None
+    target_fps: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None = None
+    analysed: Count | None = None
 
     @property
     def portable(self) -> bool:
         return self.kind in {"network", "synthetic"}
+
+
+class WakeRequest(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+
+    node_id: Identifier
+    session_id: UUID
+    schema_version: Version = 1
 
 
 class StreamUpdate(BaseModel):

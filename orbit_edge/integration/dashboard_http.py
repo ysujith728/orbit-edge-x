@@ -19,7 +19,14 @@ from orbit_edge.scheduler.models import Task
 from shared.telemetry import RuntimeTelemetry
 
 
-WORKER_PATHS = ("/v1/nodes/", "/v1/telemetry", "/v1/tracks", "/v1/streams")
+WORKER_PATHS = (
+    "/v1/nodes/",
+    "/v1/telemetry",
+    "/v1/tracks",
+    "/v1/streams",
+    "/v1/wake",
+)
+LOCAL_NAMES = frozenset({"127.0.0.1", "localhost"})
 
 
 class WorkerSample(BaseModel):
@@ -49,16 +56,18 @@ def create_dashboard_app(
         if (
             allow_lan_workers
             and peer
-            and request.method == "POST"
             and origin is None
-            and request.path.startswith(WORKER_PATHS)
+            and (
+                (request.method == "POST" and request.path.startswith(WORKER_PATHS))
+                or (request.method == "GET" and request.path == "/v1/health")
+            )
         ):
             return await handler(request)
         if (
             not peer
             or peer[0] not in dashboard_peers
-            or request.host.split(":")[0] != "127.0.0.1"
-            or (origin is not None and origin != dashboard_origin)
+            or request.host.split(":")[0] not in LOCAL_NAMES
+            or origin not in (None, dashboard_origin, f"http://{request.host}")
         ):
             raise web.HTTPForbidden()
         return await handler(request)

@@ -15,7 +15,7 @@ import os
 import time
 from pathlib import Path
 
-from orbit_edge.handover.models import Topology
+from orbit_edge.pacing import PaceConfig
 
 
 def _secret(name: str, parser: argparse.ArgumentParser) -> str:
@@ -43,12 +43,14 @@ def main() -> None:
     demo = commands.add_parser("demo", help="whole story on one computer")
     demo.add_argument("--port", type=int, default=0)
     demo.add_argument("--hold", action="store_true", help="keep running for the dashboard")
+    demo.add_argument("--open", action="store_true", help="keep running and open the dashboard")
     head = commands.add_parser("head", help="coordinator and dashboard API")
     head.add_argument("--topology", type=Path, required=True)
     head.add_argument("--port", type=int, default=8765)
     head.add_argument("--dashboard-origin", default="http://127.0.0.1:5173")
     head.add_argument("--dashboard-peer", action="append", default=[],
                       help="extra address allowed to read the dashboard API")
+    head.add_argument("--data-dir", type=Path, default=Path("runtime"))
     head.add_argument("--lan", action="store_true", help="accept workers from the LAN")
     worker = commands.add_parser("worker", help="laptop that analyses cameras")
     worker.add_argument("--node", required=True)
@@ -60,17 +62,70 @@ def main() -> None:
     worker.add_argument("--model", default="yolo11n.pt")
     worker.add_argument("--confidence", type=float, default=0.4)
     worker.add_argument("--max-fps", type=float, default=5)
+    worker.add_argument("--idle-fps", type=float, default=2,
+                        help="rate for a quiet camera; equal to --max-fps turns pacing off")
     worker.add_argument("--data-dir", type=Path, default=Path("runtime"))
     fake = commands.add_parser("fake-phone", help="serve one JPEG as a camera stream")
     fake.add_argument("--image", type=Path, required=True)
     fake.add_argument("--port", type=int, default=8080)
     fake.add_argument("--fps", type=float, default=10)
+    check = commands.add_parser("check", help="test this laptop before a real run")
+    check.add_argument("--head", help="Head address, for a worker laptop")
+    check.add_argument("--camera", action="append", default=[])
+    check.add_argument("--port", type=int, default=8766)
+    report = commands.add_parser("report", help="save the measured results of a run")
+    report.add_argument("--head", default="http://127.0.0.1:8765")
+    report.add_argument("--output", type=Path, default=Path("runtime"))
     args = parser.parse_args()
+
+    if args.command == "check":
+        from . import check as checks
+
+        results = [
+            checks.check_python(),
+            checks.check_packages(
+                ("aiohttp", "numpy", "psutil", "pydantic", "cv2", "ultralytics"),
+                "python -m pip install -r requirements-dev.txt -r requirements-edge-ai.txt",
+            ),
+            checks.check_tokens(
+                ("ORBIT_TESTBED_JOIN_TOKEN", "ORBIT_TESTBED_NODE_TOKEN")
+            ),
+            checks.check_port(args.port),
+            checks.check_disk(),
+        ]
+        if args.head:
+            results.append(checks.check_head(args.head))
+        if args.camera and results[1].ok:
+            from .sources import open_camera
+
+            for name, target in _cameras(args.camera, parser).items():
+                results.append(checks.check_camera(name, target, open_camera))
+        address = checks.local_address()
+        ready = checks.show(results)
+        print(f"This laptop's address: {address or 'unknown'} (use it for --advertise)")
+        print("Ready." if ready else "Not ready. Fix the lines marked FIX and run this again.")
+        raise SystemExit(0 if ready else 1)
+
+    if args.command == "report":
+        from urllib.request import urlopen
+
+        args.output.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        for suffix, query in (("json", ""), ("md", "?format=markdown")):
+            with urlopen(f"{args.head.rstrip('/')}/v1/report{query}", timeout=10) as reply:
+                path = args.output / f"run-{stamp}.{suffix}"
+                path.write_bytes(reply.read())
+                print(f"Saved {path}")
+        return
 
     if args.command == "demo":
         from .demo import run_demo
 
-        print(json.dumps(run_demo(port=args.port, hold=args.hold), indent=2))
+        result = run_demo(
+            port=args.port, hold=args.hold or args.open, open_browser=args.open
+        )
+        if not (args.hold or args.open):
+            print(json.dumps(result, indent=2))
         return
 
     if args.command == "fake-phone":
@@ -90,10 +145,13 @@ def main() -> None:
         from aiohttp import web
 
         from .head import build_head
+        from .site import SiteFile
 
-        topology = Topology.model_validate_json(args.topology.read_text(encoding="utf-8"))
+        topology, site = SiteFile.load(args.topology.read_text(encoding="utf-8"))
         _, app = build_head(
-            topology, join_token, dashboard_origin=args.dashboard_origin,
+            topology, join_token, site=site,
+            incident_path=args.data_dir / "incidents.sqlite",
+            dashboard_origin=args.dashboard_origin,
             allow_lan_workers=args.lan,
             dashboard_peers=frozenset({"127.0.0.1", *args.dashboard_peer}),
         )
@@ -119,7 +177,8 @@ def main() -> None:
         node_id=args.node, head_url=args.head, join_token=join_token, node_token=node_token,
         cameras={name: open_camera(name, target) for name, target in targets.items()},
         detector=detector, model=Path(args.model).stem, data_dir=args.data_dir,
-        host=args.host, advertise=args.advertise, port=args.port, max_fps=args.max_fps,
+        host=args.host, advertise=args.advertise, port=args.port,
+        pace=PaceConfig(idle_fps=min(args.idle_fps, args.max_fps), active_fps=args.max_fps),
     )
     edge.start()
     try:
