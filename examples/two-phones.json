@@ -1,0 +1,13 @@
+{
+  "edges": [
+    {
+      "source_camera_id": "phone-1",
+      "target_camera_id": "phone-2",
+      "exit_zone": {"x1": 0.7, "y1": 0.0, "x2": 1.0, "y2": 1.0},
+      "direction": "right",
+      "transit_min_ms": 1000,
+      "transit_max_ms": 8000,
+      "reference_speed": 0.2
+    }
+  ]
+}

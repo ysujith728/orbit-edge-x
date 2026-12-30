@@ -1,0 +1,8 @@
+*
+!requirements.txt
+!requirements/dashboard-integration.txt
+!shared
+!src
+!orbit_edge
+!examples
+**/__pycache__

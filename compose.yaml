@@ -1,0 +1,24 @@
+# Single-computer trial: containerised Head and NanoMQ broker.
+# Ports stay on 127.0.0.1 because Docker hides the caller's real address.
+# For workers on other laptops run the Head natively with --lan.
+services:
+  head:
+    build: .
+    command: ["--topology", "examples/two-phones.json", "--dashboard-peer", "172.31.87.1"]
+    environment:
+      ORBIT_TESTBED_JOIN_TOKEN: ${ORBIT_TESTBED_JOIN_TOKEN:?set a token of at least 16 characters}
+    ports: ["127.0.0.1:8765:8765"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [edge]
+    restart: unless-stopped
+  nanomq:
+    image: emqx/nanomq@sha256:ed5a9bb892f58e59aa4e47a9932fb7e056f5ae57ba201414c793b8c961587784
+    ports: ["127.0.0.1:1883:1883"]
+    networks: [edge]
+    restart: unless-stopped
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.31.87.0/24
+          gateway: 172.31.87.1

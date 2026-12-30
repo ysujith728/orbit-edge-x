@@ -132,6 +132,14 @@ class ClusterRegistry:
             raise ConflictError("session is stale; register again")
         return node
 
+    def verify_session(self, node_id: str, session_id: UUID, *, node_token: str) -> None:
+        """Authenticate a worker message that is not itself a heartbeat."""
+        with self._lock:
+            self._refresh(self._clock())
+            node = self._authenticate(node_id, node_token, session_id)
+            if node.status is NodeStatus.OFFLINE:
+                raise ConflictError("node is offline; register again")
+
     def _check_inventory(self, registration: NodeRegistration) -> None:
         for other_id, other in self._nodes.items():
             if other_id == registration.node_id or other.status is NodeStatus.REMOVED:
