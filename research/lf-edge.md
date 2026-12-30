@@ -1,5 +1,16 @@
 # LF Edge assessment
 
+**Result: we use NanoMQ.** It is a small messaging program for edge devices. We ran a real broker in Docker and delivered 3,000 of 3,000 test records.
+
+| Transport, one computer, 3 × 1,000 records | Delivered | Median acknowledgement | p95 |
+|---|---|---|---|
+| HTTP | 3,000 | 13.2 to 14.7 ms | 22.9 to 24.2 ms |
+| NanoMQ 0.25.7, QoS 1 | 3,000 | 0.8 to 0.9 ms | 1.6 to 1.9 ms |
+
+MQTT keeps one connection open while our HTTP client opens one per record, so this compares our adapters rather than the protocols. Run it yourself with the [setup guide](../docs/SETUP.md#docker). The live system currently sends records by HTTP. Switching it to NanoMQ waits for the two-laptop trial.
+
+**Why not EVE?** EVE runs in place of the normal operating system. That suits dedicated edge computers, not the personal laptops we need every day. We borrow its idea that a device keeps working when its controller is away.
+
 The instructor requested exploring LF Edge projects and applying a suitable one where applicable. Reference materials: [Project EVE](https://lfedge.org/projects/eve/), [LF Edge project catalogue](https://lfedge.org/our-projects/), [Growth projects](https://lfedge.org/our-projects/#tab-growth-projects), and [User & deployment studies](https://lfedge.org/resources/user-deployment-studies/).
 
 ## LF Edge Portfolio Evaluation (Impact, Growth, and Deployment Studies)
@@ -28,4 +39,4 @@ Compare 1,000 identical metadata events under direct HTTP versus NanoMQ-backed M
 - Measure delivery ratio, p95 round-trip/ack delay, receiver processing time, transferred bytes, and CPU/RAM footprint of the broker and edge nodes.
 - Capture broker outage and reconnect behavior, recording version, endpoint auth, and access settings.
 
-**Review 1 Deliverable Boundary:** Explain the LF Edge selection and architecture (Sections 4 & 5); demonstrate the NanoMQ path if installed and tested on the LAN, otherwise demonstrate the verified HTTP prototype and present the NanoMQ adapter as the planned `CORE-04` trial. Do not claim bare-metal EVE-OS deployment until tested on spare hardware.
+**Review 1 Deliverable Boundary:** Explain the LF Edge selection and architecture (Sections 4 & 5); show the single-computer NanoMQ result above. Two-laptop and broker-failure trials are still pending. Do not claim bare-metal EVE-OS deployment until tested on spare hardware.
