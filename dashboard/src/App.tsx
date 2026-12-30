@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity as ActivityIcon, ArrowRightLeft, Camera, CircleDot, Cpu, GitBranch,
+  Activity as ActivityIcon, ArrowRightLeft, BellRing, Camera, CircleDot, Cpu, GitBranch,
   HardDrive, LayoutGrid, Network, RefreshCw, Server, ShieldCheck, TimerReset,
   TriangleAlert, Wifi, WifiOff,
 } from 'lucide-react';
-import { type Activity, type CameraState, type Connection, type NodeState, type Snapshot } from './contracts';
+import { type Activity, type Connection, type NodeState, type Snapshot } from './contracts';
 import { fixtureSource, type FixtureScenario } from './fixture';
 import { monitor, type MonitorState } from './monitor';
 import { liveSource, type DashboardSource } from './source';
-import { currentLeader, displayStatus, telemetryStale } from './state';
+import { LiveMap } from './LiveMap';
+import { Alerts, AskPanel, WhatIf } from './Operator';
+import { displayStatus, telemetryStale } from './state';
+import { Meter, Status } from './ui';
 import './styles.css';
 
 const EMPTY: MonitorState = { connection: 'connecting', snapshot: null, message: null };
@@ -49,16 +52,6 @@ function bytes(value: number | null): string {
   return value === null ? 'Unavailable' : `${(value / 1_000_000_000).toFixed(1)} GB`;
 }
 
-function percent(value: number | null): string {
-  return value === null ? 'Unavailable' : `${Math.round(value)}%`;
-}
-
-function Status({ value }: { value: string }) {
-  const color = value === 'active' || value === 'connected' ? 'good'
-    : value === 'suspected' || value === 'stale' || value === 'draining' || value === 'resyncing' || value === 'connecting' ? 'warn' : 'bad';
-  return <span className={`status status-${color}`}><i />{value.replaceAll('-', ' ')}</span>;
-}
-
 function ConnectionBadge({ value }: { value: Connection }) {
   return <Status value={value} />;
 }
@@ -73,47 +66,7 @@ function Metric({ label, value, subtitle, icon }: {
   </section>;
 }
 
-function Meter({ label, value, stale }: { label: string; value: number | null; stale?: boolean }) {
-  return <div className="meter">
-    <div className="meter-label"><span>{label}</span><strong>{percent(value)}{stale && value !== null && <small> · stale</small>}</strong></div>
-    <div className="meter-track" aria-hidden="true">
-      {value !== null && <div className={value >= 80 ? 'meter-fill hot' : 'meter-fill'} style={{ width: `${value}%` }} />}
-    </div>
-  </div>;
-}
-
-function Topology({ snapshot, now, selected, onSelect }: {
-  snapshot: Snapshot; now: number; selected: string | null; onSelect: (id: string) => void;
-}) {
-  const leader = currentLeader(snapshot, now);
-  return <section className="panel topology">
-    <header className="panel-head"><div><h2><Network size={18} /> Cluster topology</h2><p>Logical Head and registered workers</p></div><span className="panel-meta">{snapshot.nodes.length} nodes</span></header>
-    <div className="topology-body">
-      <div className={`head-node ${!leader ? 'head-lost' : ''}`}>
-        <span className="head-icon">{leader ? <ShieldCheck size={24} /> : <TriangleAlert size={24} />}</span>
-        <div><span className="head-label">CONTROL PLANE</span><strong>{leader?.node_id ?? 'No active leader'}</strong><small>{leader ? 'Elected Head' : 'Global coordination unavailable'}</small></div>
-        <Status value={leader ? 'active' : 'offline'} />
-      </div>
-      <div className="connector" aria-hidden="true" />
-      {snapshot.nodes.length ? <div className="node-grid">
-        {snapshot.nodes.map((node) => {
-          const status = displayStatus(node, now);
-          const cameraCount = snapshot.cameras.filter((camera) => camera.node_id === node.node_id).length;
-          return <button key={node.node_id} className={`node-card ${selected === node.node_id ? 'selected' : ''}`}
-            onClick={() => onSelect(node.node_id)} aria-pressed={selected === node.node_id}>
-            <span className="node-card-top"><span className="server-icon"><Server size={17} /></span><Status value={status} /></span>
-            <strong className="node-name">{node.node_id}</strong>
-            <small>{leader?.node_id === node.node_id ? 'Head / worker' : 'Worker'} · {cameraCount} camera{cameraCount !== 1 && 's'}</small>
-            <Meter label="CPU" value={node.telemetry?.cpu_pct ?? null} stale={telemetryStale(node, now)} />
-          </button>;
-        })}
-      </div> : <div className="empty">No registered nodes.</div>}
-    </div>
-    <footer className="panel-foot"><CircleDot size={14} /><span>Membership revision {snapshot.sequence} · Snapshot {timeLabel(snapshot.timestamp_ms)}</span></footer>
-  </section>;
-}
-
-function NodeDetail({ node, now }: { node: NodeState | undefined; now: number }) {
+function NodeDetail({ node, now, source }: { node: NodeState | undefined; now: number; source: DashboardSource }) {
   if (!node) return <section className="panel details"><header className="panel-head"><h2>Node details</h2></header><div className="empty">Select a registered worker.</div></section>;
   const stale = telemetryStale(node, now);
   const status = displayStatus(node, now);
@@ -134,27 +87,8 @@ function NodeDetail({ node, now }: { node: NodeState | undefined; now: number })
         <div><dt><ActivityIcon size={15} /> Telemetry sample</dt><dd>{node.telemetry ? timeLabel(node.telemetry.timestamp_ms) : 'Unavailable'}</dd></div>
       </dl>
       {stale && <p className="notice"><TriangleAlert size={15} /> Latest resource sample is stale.</p>}
+      <WhatIf source={source} node={node.node_id} />
     </div>
-  </section>;
-}
-
-function cameraStatus(camera: CameraState, snapshot: Snapshot, now: number): string {
-  if (camera.status === 'unavailable' || camera.status === 'offline' || camera.status === 'removed') return camera.status;
-  const owner = snapshot.nodes.find((node) => node.node_id === camera.node_id);
-  if (!owner) return 'unavailable';
-  const status = displayStatus(owner, now);
-  return status === 'active' ? camera.status : status;
-}
-
-function CameraGrid({ snapshot, now }: { snapshot: Snapshot; now: number }) {
-  return <section className="panel cameras"><header className="panel-head"><div><h2><Camera size={18} /> Camera sources</h2><p>Registered camera inventory</p></div><span className="panel-meta">{snapshot.cameras.length} sources</span></header>
-    {snapshot.cameras.length ? <div className="camera-grid">
-      {snapshot.cameras.map((camera) => <article className="camera-card" key={camera.camera_id}>
-        <span className="camera-icon"><Camera size={21} /></span>
-        <div><strong>{camera.camera_id}</strong><small>{camera.node_id}</small></div>
-        <Status value={cameraStatus(camera, snapshot, now)} />
-      </article>)}
-    </div> : <div className="empty">No camera sources registered.</div>}
   </section>;
 }
 
@@ -216,7 +150,7 @@ export default function App() {
       <div className="header-status"><span className={`mode-pill ${mode}`}>{mode === 'fixture' ? 'Fixture data' : 'Live API'}</span><ConnectionBadge value={state.connection} /><span className="header-time">{timeLabel(now)}</span></div>
     </header>
     <main>
-      <div className="page-heading"><div><span className="eyebrow">EDGE OPERATIONS</span><h1>Cluster overview</h1><p>Membership, resource telemetry, and orchestration activity.</p></div>
+      <div className="page-heading"><div><span className="eyebrow">EDGE OPERATIONS</span><h1>Live safety network</h1><p>Every camera, laptop and connection, with alerts and search.</p></div>
         <button className="refresh-button" onClick={() => setRetryKey((key) => key + 1)}><RefreshCw size={16} /> Refresh snapshot</button>
       </div>
       <section className="controls" aria-label="Data source controls">
@@ -224,7 +158,7 @@ export default function App() {
         {mode === 'fixture' ? <>
           <label>Workers<select aria-label="Worker count" value={count} onChange={(event) => setCount(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} worker{n > 1 ? 's' : ''}</option>)}</select></label>
           <label>Scenario<select aria-label="Fixture scenario" value={scenario} onChange={(event) => setScenario(event.target.value as FixtureScenario)}>{scenarioOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-          <div className="source-note"><CircleDot size={15} /> Synthetic fixtures · CORE-09 standalone</div>
+          <div className="source-note"><CircleDot size={15} /> Sample data, no real cameras</div>
         </> : <form className="live-form" onSubmit={connectLive}><label>API origin<input value={apiInput} onChange={(event) => setApiInput(event.target.value)} placeholder="http://192.168.1.10:8765" /></label><button type="submit">Connect <ArrowRightLeft size={15} /></button>{sourceError && <small role="alert">{sourceError}</small>}</form>}
       </section>
       {state.message && <div className="connection-alert" role="status"><WifiOff size={18} /> {state.message}. Reconnection is automatic.</div>}
@@ -233,10 +167,11 @@ export default function App() {
           <Metric label="Compute nodes" value={snapshot.nodes.length} subtitle="Registered membership" icon={<Server size={20} />} />
           <Metric label="Schedulable" value={schedulable ?? 0} subtitle="Active and fresh workers" icon={<ShieldCheck size={20} />} />
           <Metric label="Camera sources" value={snapshot.cameras.length} subtitle="Registered camera inventory" icon={<Camera size={20} />} />
-          <Metric label="Unschedulable" value={snapshot.nodes.length - (schedulable ?? 0)} subtitle="Stale, unavailable or ineligible" icon={<TriangleAlert size={20} />} />
+          <Metric label="Open alerts" value={snapshot.alerts.filter((alert) => alert.status === 'missing').length} subtitle="Expected arrivals missed" icon={<BellRing size={20} />} />
         </div>
-        <div className="primary-grid"><Topology snapshot={snapshot} now={now} selected={selectedNode?.node_id ?? null} onSelect={setSelected}/><NodeDetail node={selectedNode} now={now} /></div>
-        <div className="secondary-grid"><CameraGrid snapshot={snapshot} now={now} /><Timeline snapshot={snapshot} /></div>
+        <div className="primary-grid"><LiveMap snapshot={snapshot} now={now} selected={selectedNode?.node_id ?? null} onSelect={setSelected}/><NodeDetail node={selectedNode} now={now} source={source} /></div>
+        <div className="tools-grid"><Alerts alerts={snapshot.alerts} /><AskPanel source={source} /></div>
+        <Timeline snapshot={snapshot} />
       </>}
     </main>
     <footer className="app-footer"><span>ORBIT-EDGE X · CORE-09</span><span>{mode === 'fixture' ? 'Fixture mode · no physical camera feed' : 'Live mode · actual connected API only'}</span></footer>
