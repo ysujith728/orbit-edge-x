@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from pathlib import Path
 from threading import Event, Thread
 
 from aiohttp import web
@@ -9,10 +10,14 @@ from aiohttp import web
 from orbit_edge.arrival import ArrivalMonitor
 from orbit_edge.cluster.registry import ClusterRegistry
 from orbit_edge.handover.models import Topology
+from orbit_edge.incidents import IncidentStore
 from orbit_edge.search.http import http_fetch
 
 from .http import create_live_app
+from .site import Site
 from .view import LiveView
+
+DASHBOARD = Path(__file__).parents[2] / "dashboard" / "dist"
 
 
 def now_ms() -> int:
@@ -20,12 +25,29 @@ def now_ms() -> int:
 
 
 def build_head(
-    topology: Topology, join_token: str, *, arrivals: ArrivalMonitor | None = None, **options
+    topology: Topology,
+    join_token: str,
+    *,
+    arrivals: ArrivalMonitor | None = None,
+    site: Site | None = None,
+    incident_path: str | Path = ":memory:",
+    **options,
 ) -> tuple[LiveView, web.Application]:
     view = LiveView(
-        ClusterRegistry(join_token), topology, clock_ms=now_ms, arrivals=arrivals
+        ClusterRegistry(join_token),
+        topology,
+        clock_ms=now_ms,
+        arrivals=arrivals,
+        incidents=IncidentStore(incident_path),
+        site=site,
     )
-    app = create_live_app(view, fetch=http_fetch(join_token), clock_ms=now_ms, **options)
+    app = create_live_app(
+        view,
+        fetch=http_fetch(join_token),
+        clock_ms=now_ms,
+        dashboard_dir=DASHBOARD,
+        **options,
+    )
     return view, app
 
 
