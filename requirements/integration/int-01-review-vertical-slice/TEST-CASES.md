@@ -1,5 +1,7 @@
 # INT-01 — Acceptance checks
 
+First run `python -m orbit_edge.live check` on every laptop.
+
 Run each check once on one computer and once with two phones and two laptops.
 
 | Case | Procedure | Expected |
@@ -13,5 +15,7 @@ Run each check once on one computer and once with two phones and two laptops.
 | I01-T07 | Ask `person last 5 minutes` | Correct sightings, and any offline laptop is named |
 | I01-T08 | Stop one worker | Its lines turn red within about 6 seconds |
 | I01-T09 | Stop the Head for 30 seconds | Analysis continues and no records are lost |
+| I01-T10 | Watch phone 2 while someone leaves phone 1 | It changes to "Awake for an arrival" before they appear |
+| I01-T11 | Review every alert, then run `live report` | Score and report saved with the results |
 
 Record whether the pictures were real or generated, the devices, the code version and the measured times. Never report generated input as physical evidence.
