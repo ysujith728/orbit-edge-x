@@ -1,6 +1,6 @@
 # Task board
 
-**Updated 30 December 2026.** All Review 1 software is merged, including the control room, power saving and alert reviews.
+**Updated 30 December 2026.** The baseline control room, pacing and alert reviews are merged. [PR #76](https://github.com/ysujith728/orbit-edge-x/pull/76) adds coverage checks, the traffic model and a paired walk scorer. See the [field guide](../review-1/field-guide.md) for evidence and limits.
 
 **Until Review 1:** Sujith finishes remaining fixes and integration. Bhavith, Vignesh and Harshith check, measure and present. See [who does what](../review-1/README.md#who-does-what-before-review-1).
 
@@ -36,6 +36,17 @@ GitHub tracking: [all issues](https://github.com/ysujith728/orbit-edge-x/issues)
 | [INT-04](../requirements/integration/int-04-edge-rescue/PRD.md) | [#17](https://github.com/ysujith728/orbit-edge-x/issues/17) | [M06](https://github.com/ysujith728/orbit-edge-x/milestone/6) | Camera rescue: another laptop takes over | Harshith | Vignesh | 2027-01-27 | After Review 1. Needs CORE-19 |
 | [INT-05](../requirements/integration/int-05-fault-recovery/PRD.md) | [#18](https://github.com/ysujith728/orbit-edge-x/issues/18) | [M07](https://github.com/ysujith728/orbit-edge-x/milestone/7) | Survive any single failure | Sujith | Harshith | 2027-02-03 | After Review 1. Needs CORE-12, CORE-19 and INT-04 |
 | [INT-06](../requirements/integration/int-06-benchmark-release/PRD.md) | [#19](https://github.com/ysujith728/orbit-edge-x/issues/19) | [M08](https://github.com/ysujith728/orbit-edge-x/milestone/8) | Final measurements and release | Vignesh | Bhavith | 2027-02-12 | After Review 1. Draft [PR #30](https://github.com/ysujith728/orbit-edge-x/pull/30) |
+
+## M03 follow-up work
+
+| Owner | Peer | Target (IST) | Work and acceptance |
+|---|---|---|---|
+| Sujith | Vignesh | 2 Jan | [#73](https://github.com/ysujith728/orbit-edge-x/issues/73) coverage and payload UI. Automated checks passed. Check projector in room. |
+| Bhavith | Vignesh | 4 Jan | [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) consented detector sample and [#43](https://github.com/ysujith728/orbit-edge-x/issues/43) independent ground truth for Sujith's arrival checks. |
+| Vignesh | Sujith | 4 Jan | [#74](https://github.com/ysujith728/orbit-edge-x/issues/74) paired interface bytes and compute cost. Report unavailable comparisons honestly. |
+| Harshith | Sujith | 4 Jan | [#75](https://github.com/ysujith728/orbit-edge-x/issues/75) failure timings, replay reconciliation and separate NanoMQ trial. |
+
+INT-01 uses the same physical session to collect checks for #3, #42, #43, #44, #58 and #59. Close each on its own evidence. Keep the integration open until those checks and I01-T01 through I01-T11 are verified. INT-03 through INT-06 remain subject to the [core index](../requirements/README.md).
 
 ## Daily update template
 
