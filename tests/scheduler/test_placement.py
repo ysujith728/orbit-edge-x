@@ -4,8 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from orbit_edge.scheduler.fixtures import example
-from orbit_edge.scheduler.models import Mode, PlacementDecision, PlacementRequest
-from orbit_edge.scheduler.placement import MemoryReservations, place
+from orbit_edge.scheduler.models import Mode, PlacementDecision, PlacementRequest, Reading
+from orbit_edge.scheduler.placement import MemoryReservations, forecast_cpu, place
 
 
 def test_fixture_compares_forecast_to_baselines_with_preserved_ids():
@@ -133,6 +133,28 @@ def test_forecast_overload_moves_work_before_the_queue_grows():
     local, _ = result.alternatives
     assert local.scores.predicted_cpu == 1
     assert local.scores.completion_ms == 200
+
+
+def _forecast(*cpu):
+    now = 2_000 * len(cpu)
+    return forecast_cpu(
+        [
+            Reading(
+                timestamp_ms=2_000 * (index + 1), cpu_pct=value,
+                available_memory_bytes=1, queue_depth=0,
+            )
+            for index, value in enumerate(cpu)
+        ],
+        now,
+    )
+
+
+def test_forecast_follows_a_steady_rise_but_not_a_single_jump():
+    assert _forecast(20, 40, 60) > 0.6
+    assert _forecast(20, 20, 60) == pytest.approx(0.4)
+    assert _forecast(60, 40, 20) < 0.2
+    assert _forecast(30, 60, 30) == pytest.approx(0.375)
+    assert _forecast(None) is None
 
 
 def test_moderate_forecast_keeps_work_local():
