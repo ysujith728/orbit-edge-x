@@ -29,5 +29,6 @@ export function cameraStatus(camera: CameraState, snapshot: Snapshot, now: numbe
   const stream = snapshot.links.find((link) => link.id === `stream:${camera.camera_id}`);
   if (stream?.status === 'down') return 'offline';
   if (stream?.status === 'waiting') return 'connecting';
+  if (snapshot.site && (!stream || stream.kind !== 'stream' || stream.source !== camera.camera_id || stream.target !== camera.node_id)) return 'unavailable';
   return camera.status;
 }

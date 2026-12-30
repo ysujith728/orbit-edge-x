@@ -3,7 +3,7 @@ import { type DashboardSource, type StreamHandlers } from './source';
 import { applyDelta } from './state';
 
 const names = ['edge-alpha', 'edge-bravo', 'edge-charlie', 'edge-delta', 'edge-echo'];
-export type FixtureScenario = 'normal' | 'no-leader' | 'stale' | 'gap' | 'disconnect';
+export type FixtureScenario = 'normal' | 'no-leader' | 'stale' | 'gap' | 'disconnect' | 'blind';
 
 const places = [['Main gate', 5, 84], ['Stage entrance', 36, 10], ['Food court', 92, 66], ['Parking', 50, 98], ['Back gate', 90, 2]] as const;
 
@@ -58,7 +58,7 @@ export function fixtureSnapshot(count: number, now: number, scenario: FixtureSce
     { ...blank, id: `control:${node.node_id}`, kind: 'control', source: node.node_id, target: 'head', status: i === 2 ? 'waiting' : 'live', rtt_ms: i === 2 ? null : [2, 8, 0, 5, 11][i] },
   ]);
   if (size > 1) links.push({ ...blank, id: 'predicted:fixture', kind: 'predicted', source: 'phone-1', target: 'phone-2', status: 'waiting', expected_at_ms: now + 7_000 });
-  const alerts: Alert[] = [{
+  const alerts: Alert[] = size < 2 || scenario === 'blind' ? [] : [{
     id: 'fixture-alert', status: 'missing', timestamp_ms: now - 45_000, title: 'Expected arrival missed', synthetic: true,
     detail: 'A person left Main gate and was expected at Stage entrance. Please check: Service lane.',
     source_camera_id: 'phone-1', target_camera_id: 'phone-2', hidden_area: 'Service lane', review: null,
@@ -67,6 +67,11 @@ export function fixtureSnapshot(count: number, now: number, scenario: FixtureSce
     camera_id: camera.camera_id, kind: 'network', pace: ['active', 'waking', 'on_guard', 'idle', 'idle'][i],
     target_fps: [5, 5, 5, 2, 2][i], analysed: 1_200 + i * 140, frames_skipped: 3_100 + i * 90, reconnects: i === 2 ? 3 : 0,
   }));
+  if (scenario === 'blind') {
+    const stream = links.find(link => link.id === 'stream:phone-2') ?? links[0];
+    stream.status = 'down';
+    stream.fps = null;
+  }
   return {
     schema_version: 1, sequence: 3, timestamp_ms: now,
     leader_id: scenario === 'no-leader' ? null : names[0],
