@@ -5,8 +5,8 @@ Implementation location: `dashboard/`. Own this path and expose a typed, fixture
 | Boundary | Design |
 |---|---|
 | Input | Fixture snapshot/delta stream or API adapter |
-| Output | Browser overview, node details, decision/recovery timeline |
-| Consumer | C09 fixture -> INT-02, INT-05 |
+| Output | Live map, node details, alerts, search, what-if and activity timeline |
+| Consumer | INT-01, INT-02, INT-05 |
 | Shared types | [Communication contracts](../../../architecture/contracts.md) |
 
 Use React + TypeScript after fixtures agree. Show live vs fixture modes, actual timestamps, stale/offline states, dynamic camera grid and topology. Connect snapshot then ordered deltas; reconnect on gap. Add experiment views after basic flow.
