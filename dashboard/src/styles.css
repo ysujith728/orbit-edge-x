@@ -13,7 +13,7 @@
   --bad: #ee6a5e; --bad-ink: #ffaaa1; --bad-wash: #45201d; --bed: #26343d; --stripe: #364853; --on-teal: #06211e;
   color-scheme: dark;
 }
-:root[data-projector='on'] { zoom: 1.25; }
+@media (min-width: 721px) { :root[data-projector='on'] { zoom: 1.25; } }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: var(--ground); }
 h1, h2, p, dl, dd, figure { margin: 0; }
