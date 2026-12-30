@@ -5,4 +5,9 @@
 !src
 !orbit_edge
 !examples
+!dashboard
+dashboard/node_modules
+dashboard/dist
+dashboard/test-results
+dashboard/tests
 **/__pycache__
