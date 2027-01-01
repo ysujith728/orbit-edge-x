@@ -5,6 +5,7 @@ The control room for ORBIT-EDGE X, built with React and TypeScript.
 | Page | Purpose |
 |---|---|
 | Watch | Site map, alerts, search, coverage gaps, worker shortcuts and recent activity |
+| Cameras | Search by object, colour and time with pictures from each laptop, and live video on request |
 | System | Connections, laptop load with a forecast, and what happened |
 | Results | Alert quality, traffic scenario, delays and the downloadable run report |
 
@@ -39,6 +40,12 @@ Choose **2 laptops** and **Camera outage** in Sample mode. Both workers stay act
 
 Verified feeds require a matching live stream and a fresh active worker. A route needs both endpoints. These checks say nothing about detector accuracy or who arrived. The coverage list includes cameras named in the layout even if they have never joined. On a disconnect the headline marks the display as last known and the summary pauses.
 
+## See the video
+
+**Cameras** asks every laptop the same question and gives each one a row, including those that found nothing or did not answer. Select a picture to play its clip. **Watch ghost view** opens one camera until you press Stop or leave the page. It draws people as moving figures from 17 body points each, so no picture is sent. **Real video** is a second, separate choice. The line below each view shows how much data it uses. A figure can still hint at who someone is through body shape and movement, so treat it as more private, not anonymous. On Watch, **See what the cameras saw** puts the last clip of a missing person beside the live view of the camera they did not reach.
+
+The Head signs a short-lived link and the browser then fetches pictures straight from the laptop that owns the camera. Video never passes through the Head. Results counts every picture byte that viewers open. Pictures are a few per second, because they are the ones the detector analysed. A match means the label and colour are alike. It does not prove that two pictures show the same person.
+
 ## Compare data movement
 
 Results reads the existing Head report. Adjust the number of continuous streams and Mbps per stream. The striped bar is a model of video forwarded to a central processor for the reported duration. The solid bar is the Head's track and stream request body count in bytes. Inputs change only the model. Both the built-in sample and generated Head demo use artificial inputs.
@@ -51,6 +58,11 @@ The page opens a WebSocket, loads one full snapshot, then applies numbered chang
 
 ## Design rules
 
+- The sign at the top says what to do in one sentence. Its colour is the state, and the small diagram names where the person was seen and where they were expected. Plates below it show coverage.
+- The map is the ground of the whole Watch page. Each working camera lights the ground around it and a failed camera goes dark. The light shows state only. It is not a measured field of view.
+- On the site map, a path bends to its own side, so the two directions of a walk stay apart. Letters link each path to its details when there is more than one path. Name plates move to the side away from the paths.
+- In Edge paths and on System, thick lines carry video and thin lines carry text.
+- The Overpass typeface is bundled, so the page needs no internet. `src/styles.css` holds the colours, page shell and sign. `src/panels.css` holds everything below the sign.
 - Teal is working or measured, violet is predicted, red needs a check and amber is uncertain. Words always accompany the colour.
 - The two chart colours passed a colour-blindness check in both themes. Check again before changing them.
 - Labels use names that people know, from the `site` section of the layout file.

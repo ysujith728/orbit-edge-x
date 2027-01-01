@@ -1,5 +1,6 @@
 import { type Activity, type Alert, type CameraHealth, type Delta, type History, type Link, type NodeState, type Report, type Site, type Snapshot } from './contracts';
 import { type DashboardSource, type StreamHandlers } from './source';
+import { sampleGhost, samplePicture } from './sample';
 import { applyDelta } from './state';
 
 const names = ['edge-alpha', 'edge-bravo', 'edge-charlie', 'edge-delta', 'edge-echo'];
@@ -61,7 +62,7 @@ export function fixtureSnapshot(count: number, now: number, scenario: FixtureSce
   const alerts: Alert[] = size < 2 || scenario === 'blind' ? [] : [{
     id: 'fixture-alert', status: 'missing', timestamp_ms: now - 45_000, title: 'Expected arrival missed', synthetic: true,
     detail: 'A person left Main gate and was expected at Stage entrance. Please check: Service lane.',
-    source_camera_id: 'phone-1', target_camera_id: 'phone-2', hidden_area: 'Service lane', review: null,
+    source_camera_id: 'phone-1', target_camera_id: 'phone-2', hidden_area: 'Service lane', left_at_ms: now - 54_000, review: null,
   }];
   const camera_health: CameraHealth[] = cameras.map((camera, i) => ({
     camera_id: camera.camera_id, kind: 'network', pace: ['active', 'waking', 'on_guard', 'idle', 'idle'][i],
@@ -88,12 +89,19 @@ export function fixtureSource(count: number, scenario: FixtureScenario): Dashboa
 
   return {
     async snapshot() { return state; },
-    async ask() {
-      const seen = Date.now() - 240_000;
+    async ask(question) {
+      const now = Date.now();
+      const colour = ['red', 'blue', 'green'].find((word) => question.toLowerCase().includes(word));
+      const person = /person|people|man|woman/i.test(question);
+      const silent = state.nodes.slice(2, 3).map((node) => node.node_id);
+      const answered = state.nodes.map((node) => node.node_id).filter((id) => !silent.includes(id));
+      const all = (person ? [['red', 0, 240_000], ['blue', 0, 95_000], ['red', 1, 231_000]] : [['red', 0, 240_000]]) as [string, number, number][];
       return {
-        sightings: [{ node_id: names[0], camera_id: 'phone-1', local_track_id: 'fixture', label: 'backpack', colour: 'red', first_seen_ms: seen - 4_000, last_seen_ms: seen }],
-        answered: [names[0]], unavailable: state.nodes.slice(2, 3).map((node) => node.node_id),
-        ignored_words: [], complete: state.nodes.length < 3, answer_bytes: 176,
+        sightings: all.filter(([shade, index]) => (!colour || shade === colour) && index < state.nodes.length).map(([shade, index, ago]) => ({
+          node_id: names[index], camera_id: `phone-${index + 1}`, local_track_id: `${shade}-${person ? 'person' : 'backpack'}`,
+          label: person ? 'person' : 'backpack', colour: shade, first_seen_ms: now - ago - 4_000, last_seen_ms: now - ago,
+        })),
+        answered, unavailable: silent, ignored_words: [], complete: !silent.length, answer_bytes: 176 * answered.length,
       };
     },
     async history() { return fixtureHistory(state.nodes, Date.now()); },
@@ -104,7 +112,7 @@ export function fixtureSource(count: number, scenario: FixtureScenario): Dashboa
       const false_alarm = 1 + reviewed('false_alarm');
       return {
         site: 'Sample college fest', duration_s: 1_860, synthetic: true,
-        totals: { records: 4_812, duplicates: 6, replayed: 211, text_bytes: 1_310_000, pictures_analysed: 6_400 },
+        totals: { records: 4_812, duplicates: 6, replayed: 211, text_bytes: 1_310_000, pictures_analysed: 6_400, video_bytes: 6_200_000 },
         delay_ms: { samples: 4_601, median: 180, p95: 410 }, wake_lead_ms: { samples: 22, median: 2_300, p95: 4_100 },
         arrivals: { pending: 1, arrived: 22, missing: 9, arrived_late: 1, unverifiable: 2 },
         score: {
@@ -123,6 +131,21 @@ export function fixtureSource(count: number, scenario: FixtureScenario): Dashboa
       if (alert) push?.({ schema_version: 1, sequence: state.sequence += 1, timestamp_ms: Date.now(), kind: 'alert', alert });
     },
     async logMissed() { missed += 1; },
+    async clip(camera, since, until) {
+      const from = Math.max(since, until - 6_000);
+      const at_ms = Array.from({ length: Math.max(0, Math.floor((until - from) / 200)) }, (_, i) => Math.round(from + i * 200));
+      return { at_ms, keep_ms: 600_000, synthetic: true, async picture(at) { return samplePicture(camera, at, (at - from) / (until - from), Date.now() - at < 150_000 && Date.now() - at > 90_000 ? 'blue' : 'red'); } };
+    },
+    async live(camera) {
+      const stream = state.links.find((link) => link.id === `stream:${camera}`);
+      if (stream?.status !== 'live') throw new Error('No picture from this camera right now');
+      return async () => ({ bytes: 42_000, value: samplePicture(camera, Date.now(), (Date.now() % 7_000) / 7_000, ['blue', 'green', 'grey'][Number(camera.at(-1)) % 3]) });
+    },
+    async ghost(camera) {
+      const stream = state.links.find((link) => link.id === `stream:${camera}`);
+      if (stream?.status !== 'live') throw new Error('No picture from this camera right now');
+      return async () => ({ bytes: 480, value: sampleGhost(Date.now(), (Date.now() % 7_000) / 7_000, ['blue', 'green', 'grey'][Number(camera.at(-1)) % 3], String(Math.floor(Date.now() / 7_000) % 90 + 1)) });
+    },
     async whatIf(node) {
       const camera = state.cameras.find((entry) => entry.node_id === node)?.camera_id ?? 'phone-1';
       const target = state.nodes.find((entry) => entry.node_id !== node && entry.status === 'active')?.node_id ?? null;

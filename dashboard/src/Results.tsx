@@ -8,8 +8,25 @@ import { Traffic } from './Traffic';
 const cell = (value: Spread | null, unit: string) => value === null ? 'Not measured' : `${value.median} / ${value.p95} ${unit}`;
 const ratio = (value: number | null) => value === null ? 'Not enough reviews' : `${Math.round(value * 100)}%`;
 
-function Figure({ label, value, note }: { label: string; value: string | number; note: string }) {
-  return <div className="figure"><span>{label}</span><strong className={typeof value === 'string' && value.length > 9 ? 'wordy' : ''}>{value}</strong><small>{note}</small></div>;
+/** One mark per reviewed case, so a small sample looks small. */
+function Tally({ good, bad }: { good: number; bad: number }) {
+  if (!good && !bad || good + bad > 60) return null;
+  return <span className="tally" aria-hidden="true">{Array.from({ length: good + bad }, (_, i) => <i key={i} className={i < good ? '' : 'miss'} />)}</span>;
+}
+
+/** Every expected arrival in one bar. Words and counts sit beside each colour. */
+function Outcomes({ arrivals }: { arrivals: Report['arrivals'] }) {
+  const parts = ([['arrived', 'Arrived', arrivals.arrived], ['late', 'Arrived late', arrivals.arrived_late], ['missing', 'Did not arrive', arrivals.missing],
+    ['unsure', 'Could not be checked', arrivals.unverifiable], ['pending', 'Still walking', arrivals.pending]] as const).filter(([, , count]) => count > 0);
+  const total = parts.reduce((sum, [, , count]) => sum + count, 0);
+  if (!total) return null;
+  return <div className="outcomes"><h3>How {total} expected {total === 1 ? 'arrival' : 'arrivals'} turned out</h3>
+    <div className="outcome-bar" aria-hidden="true">{parts.map(([kind, label, count]) => <i key={kind} className={`outcome-${kind}`} style={{ flexGrow: count }} title={`${label}: ${count}`} />)}</div>
+    <ul>{parts.map(([kind, label, count]) => <li key={kind} className={`outcome-${kind}`}><b>{count}</b> {label}</li>)}</ul></div>;
+}
+
+function Figure({ label, value, note, tally }: { label: string; value: string | number; note: string; tally?: [number, number] }) {
+  return <div className="figure"><span>{label}</span><strong className={typeof value === 'string' && value.length > 9 ? 'wordy' : ''}>{value}</strong>{tally && <Tally good={tally[0]} bad={tally[1]} />}<small>{note}</small></div>;
 }
 
 export function Results({ source, snapshot }: { source: DashboardSource; snapshot: Snapshot }) {
@@ -56,11 +73,12 @@ export function Results({ source, snapshot }: { source: DashboardSource; snapsho
     <section className="panel"><header className="panel-head"><div><h2>Can the alerts be trusted?</h2><p>Based on what people found when they checked.</p></div>
       {source.reportUrl && <a className="button" href={source.reportUrl} download="orbit-edge-report.md"><Download size={16} /> Download report</a>}</header>
       <div className="figures">
-        <Figure label="Alerts that were right" value={ratio(score.precision)} note={`${score.real} real, ${score.false_alarm} false`} />
-        <Figure label="Problems it caught" value={ratio(score.recall)} note={`${score.real} caught, ${score.missed} missed`} />
+        <Figure label="Alerts that were right" value={ratio(score.precision)} note={`${score.real} real, ${score.false_alarm} false`} tally={[score.real, score.false_alarm]} />
+        <Figure label="Problems it caught" value={ratio(score.recall)} note={`${score.real} caught, ${score.missed} missed`} tally={[score.real, score.missed]} />
         <Figure label="Waiting for review" value={score.unreviewed} note="Review them on the Watch page" />
         <Figure label="Arrived as expected" value={arrivals.arrived} note={`${arrivals.unverifiable} could not be checked`} />
       </div>
+      <Outcomes arrivals={arrivals} />
       <form className="missed" onSubmit={logMissed}><label htmlFor="missed-note">Did someone fail to arrive without an alert?</label>
         <div><input id="missed-note" value={note} maxLength={200} placeholder="What happened (optional)" onChange={(event) => { setNote(event.target.value); setLogged(false); }} />
           <button type="submit" disabled={saving || logged}>Record a missed case</button></div>{logged && <small role="status">Recorded. <button type="button" onClick={() => setLogged(false)}>Start another case</button></small>}</form>

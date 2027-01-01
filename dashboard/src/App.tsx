@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity as ActivityIcon, Bell, BellOff, GitBranch, Maximize, Moon, Network, RefreshCw, Server, Sun, WifiOff,
-  ChartColumn, Eye, ArrowDown, CircleCheck, TriangleAlert, Route,
+  Bell, BellOff, GitBranch, Maximize, Moon, RefreshCw, Server, Sun, WifiOff,
 } from 'lucide-react';
 import { type Activity, type History, type NodeState, type Snapshot } from './contracts';
+import { Cameras } from './Cameras';
 import { CpuChart } from './Charts';
 import { coverage } from './coverage';
 import { CoveragePanel, Overview } from './CoveragePanel';
@@ -13,12 +13,14 @@ import { LiveMap } from './LiveMap';
 import { monitor, type MonitorState } from './monitor';
 import { Alerts, AskPanel, WhatIf } from './Operator';
 import { Results } from './Results';
+import { Sign, type SignWalk, type Tone } from './Sign';
 import { routes, SiteMap } from './SiteMap';
 import { liveSource, type DashboardSource } from './source';
 import { displayStatus, telemetryStale } from './state';
-import { Status } from './ui';
+import { Brand, Status } from './ui';
 import './styles.css';
-import './operations.css';
+import './panels.css';
+import './cameras.css';
 
 const EMPTY: MonitorState = { connection: 'connecting', snapshot: null, message: null };
 const DEV_PORT = '5173';
@@ -28,8 +30,7 @@ const scenarios: { value: FixtureScenario; label: string }[] = [
   { value: 'stale', label: 'Silent laptop' }, { value: 'gap', label: 'Missing update' },
   { value: 'disconnect', label: 'Connection loss' },
 ];
-const pages = [['watch', 'Watch'], ['system', 'System'], ['results', 'Results']] as const;
-const pageIcons = { watch: Eye, system: Server, results: ChartColumn };
+const pages = [['watch', 'Watch'], ['cameras', 'Cameras'], ['system', 'System'], ['results', 'Results']] as const;
 type Page = (typeof pages)[number][0];
 
 function useMonitor(source: DashboardSource): MonitorState {
@@ -82,16 +83,19 @@ function beep() {
   } catch { /* the alert is still shown on screen */ }
 }
 
-export function headline(snapshot: Snapshot, now: number, data = coverage(snapshot, now)): { tone: 'good' | 'expected' | 'warn' | 'bad'; title: string; detail: string } {
+export function headline(snapshot: Snapshot, now: number, data = coverage(snapshot, now)): { tone: Tone; title: string; detail: string; walk?: SignWalk } {
   const open = snapshot.alerts.filter((alert) => alert.status === 'missing' && !alert.review);
   const gap = data.rows.find(row => !row.verified);
-  const health = gap ? `${gap.name} · ${gap.reason}. ${gap.areas.join(' · ')}` : 'No open missing-arrival alerts.';
+  const health = gap ? `${gap.name}: ${gap.reason}.${gap.areas.length ? ` Affects ${gap.areas.join(' and ')}.` : ''}` : 'No open missing-arrival alerts.';
   if (open.length) {
     const area = open[0].hidden_area;
     const title = area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.';
     const detail = open.length === 1 ? 'Verify the location with a volunteer, then record the outcome.'
       : `${open.length} open alerts in recent history. Showing the latest location.`;
-    return { tone: 'bad', title, detail };
+    const place = (id: string | null) => id && (snapshot.site?.cameras.find((camera) => camera.camera_id === id)?.name ?? id);
+    const from = place(open[0].source_camera_id);
+    const to = place(open[0].target_camera_id);
+    return { tone: 'bad', title, detail, walk: from && to ? { from, to, progress: null } : undefined };
   }
   if (!snapshot.nodes.length) return { tone: 'warn', title: 'Waiting for laptops to join.', detail: 'Start a worker on each laptop.' };
   if (!data.head) return { tone: 'warn', title: 'Coordination unavailable.', detail: 'Check the Head before relying on arrival alerts.' };
@@ -103,6 +107,7 @@ export function headline(snapshot: Snapshot, now: number, data = coverage(snapsh
     tone: 'expected',
     title: due[0].state === 'late' ? `Waiting for arrival at ${due[0].to.name}.` : `Someone is on the way to ${due[0].to.name}.`,
     detail: due[0].state === 'late' ? 'The estimated arrival time has passed. The check is still in progress.' : health,
+    walk: { from: due[0].from.name, to: due[0].to.name, progress: due[0].progress },
   };
   return { tone: 'good', title: 'All clear.', detail: health };
 }
@@ -168,9 +173,10 @@ export default function App() {
   const data = snapshot && coverage(snapshot, now);
   const summary = snapshot && data && headline(snapshot, now, data);
   const paused = state.connection !== 'connected';
-  const SummaryIcon = paused ? WifiOff : summary?.tone === 'good' ? CircleCheck : summary?.tone === 'expected' ? Route : TriangleAlert;
   const origin = mode === 'fixture' ? 'Sample' : snapshot?.camera_health.some(h => h.kind === 'synthetic') ? 'Generated input' : 'Head feed';
   const open = snapshot?.alerts.filter((alert) => alert.status === 'missing' && !alert.review) ?? [];
+
+  const place = (id: string) => snapshot?.site?.cameras.find((camera) => camera.camera_id === id)?.name ?? id;
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { document.documentElement.dataset.projector = projector; }, [projector]);
@@ -194,17 +200,19 @@ export default function App() {
     } catch (error) { setSourceError(error instanceof Error ? error.message : 'Invalid address'); }
   }
 
+  const sign = snapshot && summary && <Sign updatedAt={snapshot.timestamp_ms} paused={paused} small={page !== 'watch'} {...(paused
+    ? { tone: 'warn', title: 'Updates paused. Check the Head.', detail: 'Last known state only. Waiting for a fresh snapshot.' }
+    : summary)} />;
+
   return <div className="app">
     <header className="top">
-      <div className="brand"><Network size={22} aria-hidden="true" /><strong>ORBIT-EDGE X</strong></div>
-      <nav aria-label="Pages">{pages.map(([id, label]) => {
-        const Icon = pageIcons[id];
-        return <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); window.scrollTo(0, 0); }}>
-          <Icon size={16} aria-hidden="true" />{label}{id === 'watch' && open.length > 0 && <b aria-label={`${open.length} open alerts`}>{open.length}</b>}
-        </button>;
-      })}</nav>
+      <div className="brand"><Brand /><strong>ORBIT-EDGE X</strong></div>
+      <nav aria-label="Pages">{pages.map(([id, label]) =>
+        <button key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); window.scrollTo(0, 0); }}>
+          {label}{id === 'watch' && open.length > 0 && <b aria-label={`${open.length} open alerts`}>{open.length}</b>}
+        </button>)}</nav>
       <div className="tools">
-        <button className="input-kind" aria-label={`Data source: ${origin}. Change source`} onClick={() => document.getElementById('source')?.focus()}>{origin}<ArrowDown size={13} /></button>
+        <button className="input-kind" aria-label={`Data source: ${origin}. Change source`} onClick={() => document.getElementById('source')?.focus()}>{origin}</button>
         <span className="link-state"><Status value={state.connection} /></span>
         <button className="icon" aria-pressed={sound === 'on'} aria-label="Alert sound" title="Alert sound" onClick={() => { if (sound !== 'on') beep(); setSound(sound === 'on' ? 'off' : 'on'); }}>{sound === 'on' ? <Bell size={18} /> : <BellOff size={18} />}</button>
         <button className="icon" aria-pressed={projector === 'on'} aria-label="Projector size" title="Projector size" onClick={() => setProjector(projector === 'on' ? 'off' : 'on')}><Maximize size={18} /></button>
@@ -212,28 +220,27 @@ export default function App() {
       </div>
     </header>
     <main>
-      {state.message && <div className="notice connection-alert" role="status"><WifiOff size={18} /> {state.message}. Trying again.</div>}
-      {!snapshot || !summary || !data ? <section className="panel waiting"><h1>Waiting for the Head</h1><p>{mode === 'live' ? `No answer yet from ${apiUrl}. Check that the Head is running.` : 'Loading sample data.'}</p></section> : <>
-        <div className={`headline headline-${paused ? 'warn' : summary.tone}`}>
-          <SummaryIcon size={21} aria-hidden="true" />
-          <div role="status"><h1>{paused ? 'Updates paused. Check the Head.' : summary.title}</h1>
-            <p>{paused ? 'Last known state only. Waiting for a fresh snapshot.' : summary.detail}</p></div>
-          <time dateTime={new Date(snapshot.timestamp_ms).toISOString()}>Last update <b>{clock(snapshot.timestamp_ms)}</b></time>
-        </div>
-        {page === 'watch' && <>
-          {!paused && <Overview data={data} workers={snapshot.nodes.length} />}
-          <div className="watch"><SiteMap snapshot={snapshot} now={now} />
-          <div className="side"><Alerts alerts={snapshot.alerts} source={source} now={now} /><AskPanel source={source} /></div></div>
-          {!paused && <CoveragePanel data={data} inspect={id => { setSelected(id); setPage('system'); window.scrollTo(0, 0); }} />}
-          <Timeline snapshot={snapshot} />
-        </>}
-        {page === 'system' && <><div className="system"><LiveMap snapshot={snapshot} now={now} selected={node?.node_id ?? null} onSelect={setSelected} />
-          <NodeDetail node={node} now={now} source={source} history={history} /></div><Timeline snapshot={snapshot} /></>}
-        {page === 'results' && <Results source={source} snapshot={snapshot} />}
-      </>}
+      {state.message && <div className="page"><div className="notice connection-alert" role="status"><WifiOff size={18} /> {state.message}. Trying again.</div></div>}
+      {!snapshot || !summary || !data ? <section className="page waiting"><h1>Waiting for the Head</h1><p>{mode === 'live' ? `No answer yet from ${apiUrl}. Check that the Head is running.` : 'Loading sample data.'}</p></section>
+        : page === 'watch' ? <>
+          <div className="stage">{sign}
+            {!paused && <Overview data={data} workers={snapshot.nodes.length} />}
+            <SiteMap snapshot={snapshot} now={now} />
+            <div className="side sheet"><Alerts alerts={snapshot.alerts} source={source} now={now} place={place} /><AskPanel source={source} place={place} /></div>
+          </div>
+          <div className="page">
+            {!paused && <CoveragePanel data={data} inspect={id => { setSelected(id); setPage('system'); window.scrollTo(0, 0); }} />}
+            <Timeline snapshot={snapshot} />
+          </div>
+        </> : <div className="page">{sign}
+          {page === 'system' && <><div className="system"><LiveMap snapshot={snapshot} now={now} selected={node?.node_id ?? null} onSelect={setSelected} />
+            <NodeDetail node={node} now={now} source={source} history={history} /></div><Timeline snapshot={snapshot} /></>}
+          {page === 'cameras' && <Cameras source={source} snapshot={snapshot} now={now} place={place} />}
+          {page === 'results' && <Results source={source} snapshot={snapshot} />}
+        </div>}
     </main>
     <footer id="source" className="source" tabIndex={-1} aria-label="Data source">
-      <ActivityIcon size={16} aria-hidden="true" /><span className={`mode mode-${mode}`}>{mode === 'fixture' ? 'Sample data, no real cameras' : 'Live data'}</span>
+      <span className={`mode mode-${mode}`}>{mode === 'fixture' ? 'Sample data, no real cameras' : 'Live data'}</span>
       <div className="switch" role="group" aria-label="Source"><button aria-pressed={mode === 'fixture'} onClick={() => setMode('fixture')}>Sample</button><button aria-pressed={mode === 'live'} onClick={() => setMode('live')}>Live</button></div>
       {mode === 'fixture' ? <><label>Laptops <select aria-label="Worker count" value={count} onChange={(event) => setCount(Number(event.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></label>
         <label>Situation <select aria-label="Fixture scenario" value={scenario} onChange={(event) => setScenario(event.target.value as FixtureScenario)}>{scenarios.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label></>

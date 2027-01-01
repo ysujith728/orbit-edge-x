@@ -113,6 +113,55 @@ test('search names a laptop that did not answer', async ({ page }) => {
   await expect(page.locator('.ask-results')).toContainText('no answer from edge-charlie');
 });
 
+test('a search shows pictures from each laptop and opens the clip', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'Cameras');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.locator('.found > h2')).toHaveText('3 matches from 3 of 4 laptops');
+  await expect(page.getByRole('region', { name: 'edge-delta' })).toContainText('Nothing found');
+  await expect(page.getByRole('region', { name: 'edge-charlie' })).toContainText('Did not answer');
+  const match = page.getByRole('region', { name: 'edge-bravo' }).getByRole('button');
+  await expect(match.locator('img')).toBeVisible();
+  await match.click();
+  const clip = page.getByRole('dialog');
+  await expect(clip.locator('.box:not(.box-other)')).toHaveText('red person');
+  await expect.poll(() => clip.getByLabel('Clip position').inputValue().then(Number)).toBeGreaterThan(2);
+  await clip.getByRole('button', { name: 'Pause clip' }).click();
+  await page.keyboard.press('Escape');
+  await expect(clip).toHaveCount(0);
+});
+
+test('live cameras open as ghosts and real video needs a second choice', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'Cameras');
+  const gate = page.getByRole('article', { name: 'Main gate' });
+  await expect(page.locator('.wall :is(img, svg[role=img])')).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Food court' })).toContainText('Not available');
+  await gate.getByRole('button', { name: 'Watch ghost view' }).click();
+  await expect(gate.getByRole('img', { name: 'Ghost view of Main gate. 1 person' })).toBeVisible();
+  await expect(gate.locator('img')).toHaveCount(0);
+  const arm = gate.locator('.ghost-body path').nth(2);
+  const before = await arm.getAttribute('d');
+  await expect.poll(() => arm.getAttribute('d')).not.toBe(before);
+  await expect(gate.locator('.live-rate')).toContainText('a second of body points, no picture');
+  await gate.getByRole('button', { name: 'Real video' }).click();
+  const view = gate.getByAltText('Live view of Main gate');
+  const first = await view.getAttribute('src');
+  await expect.poll(() => view.getAttribute('src')).not.toBe(first);
+  await gate.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.locator('.wall :is(img, svg[role=img])')).toHaveCount(0);
+});
+
+test('a missed arrival shows the last clip beside the next camera', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'See what the cameras saw' }).click();
+  const view = page.getByRole('dialog');
+  await expect(view.getByAltText('Last clip from Main gate')).toBeVisible();
+  await expect(view.getByAltText('Live view of Stage entrance')).toBeVisible();
+  await view.getByRole('button', { name: 'Close' }).click();
+  await expect(view).toHaveCount(0);
+});
+
 test('the system page scales from one to five laptops with details and a rehearsal', async ({ page }) => {
   await page.goto('/');
   await open(page, 'System');
@@ -150,7 +199,7 @@ test('every page fits a phone, in both themes and at projector size', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByLabel('Worker count').selectOption('5');
-  for (const name of ['Watch', 'System', 'Results']) {
+  for (const name of ['Watch', 'Cameras', 'System', 'Results']) {
     await open(page, name);
     expect(await noSideScroll(page), name).toBe(true);
   }
@@ -163,6 +212,22 @@ test('every page fits a phone, in both themes and at projector size', async ({ p
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Projector size' }).click();
   expect(await noSideScroll(page)).toBe(true);
+});
+
+test('the sign keeps its words whole on a small projector', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projector size' }).click();
+  for (const width of [1920, 1280, 1024, 800]) {
+    await page.setViewportSize({ width, height: 720 });
+    const title = await page.getByRole('heading', { level: 1 }).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)), width: box.width };
+    });
+    expect(title.lines, String(width)).toBeLessThanOrEqual(4);
+    expect(title.width, String(width)).toBeGreaterThan(240);
+    const plates = await page.locator('.overview > div').evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth + 1));
+    expect(plates, String(width)).toBe(true);
+  }
 });
 
 test('live mode never shows sample data while the Head is away', async ({ page }) => {
