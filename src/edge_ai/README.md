@@ -18,8 +18,9 @@ The first `YoloDetector` initialization asks Ultralytics to resolve its model
 name (default `yolo11n.pt`); this can download weights. For repeatable or offline
 runs, download an appropriate small YOLO model separately, record its source and
 license, and pass its local path to `YoloDetector(model=...)`. The adapter calls
-inference with `device="cpu"`. It has not been benchmarked here; no throughput or
-accuracy claim is made. Camera availability depends on local permissions and
+inference with `device="cpu"`. Measured CPU speed for one clip is in the
+[CORE-02 build notes](../../requirements/core/core-02-camera-inference/BUILD-NOTES.md);
+no accuracy claim is made. Camera availability depends on local permissions and
 device drivers.
 
 ## Dataset guidance
