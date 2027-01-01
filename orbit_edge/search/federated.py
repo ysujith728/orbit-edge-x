@@ -52,7 +52,8 @@ def ask(
             size += sum(len(row.model_dump_json()) for row in rows)
     found.sort(key=lambda row: (-row.last_seen_ms, row.node_id, row.local_track_id))
     return SearchResult(
-        sightings=tuple(found[: query.limit]),
+        # Each laptop already limits its own answer. Cutting again here could hide a whole laptop.
+        sightings=tuple(found),
         answered=tuple(sorted(answered)),
         unavailable=tuple(sorted(unavailable)),
         answer_bytes=size,

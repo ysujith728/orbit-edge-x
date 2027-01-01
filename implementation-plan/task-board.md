@@ -1,17 +1,19 @@
 # Task board
 
-**Updated 30 December 2026.** The baseline control room, pacing and alert reviews are merged. [PR #76](https://github.com/ysujith728/orbit-edge-x/pull/76) adds coverage checks, the traffic model and a paired walk scorer. See the [field guide](../review-1/field-guide.md) for evidence and limits.
+**Updated 1 January 2027.** The baseline control room, pacing and alert reviews are merged. [PR #76](https://github.com/ysujith728/orbit-edge-x/pull/76) adds coverage checks, the traffic model and a paired walk scorer. See the [field guide](../review-1/field-guide.md) for evidence and limits.
 
 **Until Review 1:** Sujith finishes remaining fixes and integration. Bhavith, Vignesh and Harshith check, measure and present. See [who does what](../review-1/README.md#who-does-what-before-review-1).
 
-**Next:** the physical run with two phones and two laptops by 4 January.
+**Done on 1 January:** a review of the whole codebase with fixes, one-command acceptance checks (`python -m orbit_edge.live rehearse`), detector accuracy on labelled photographs, search with pictures and Ghost View.
+
+**Next:** the physical run with two phones and two laptops by 4 January, guided by `python -m orbit_edge.live field-check`.
 
 GitHub tracking: [all issues](https://github.com/ysujith728/orbit-edge-x/issues) · [milestones](https://github.com/ysujith728/orbit-edge-x/milestones). Individual implementation deadlines remain in this board and each issue; milestone dates track the shared delivery gate.
 
 | ID | GitHub issue | Milestone | Work | Owner | Reviewer | Target | Status |
 |---|---|---|---|---|---|---|---|
 | [CORE-01](../requirements/core/core-01-cluster-membership/PRD.md) | [#2](https://github.com/ysujith728/orbit-edge-x/issues/2) | [M01](https://github.com/ysujith728/orbit-edge-x/milestone/1) | Node registration and heartbeat registry | Sujith | Harshith | 2026-12-24 | Accepted — [PR #20 merged](https://github.com/ysujith728/orbit-edge-x/pull/20); CI passed |
-| [CORE-02](../requirements/core/core-02-camera-inference/PRD.md) | [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) | [M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) | Capture and local object detection | Bhavith | Vignesh | 2027-01-04 (moved from 2026-12-27) | Merged, [PR #38](https://github.com/ysujith728/orbit-edge-x/pull/38). YOLO checked on photographs. Consented clip and annotated sample pending |
+| [CORE-02](../requirements/core/core-02-camera-inference/PRD.md) | [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) | [M03](https://github.com/ysujith728/orbit-edge-x/milestone/3) | Capture and local object detection | Bhavith | Vignesh | 2027-01-04 (moved from 2026-12-27) | Merged, [PR #38](https://github.com/ysujith728/orbit-edge-x/pull/38). YOLO checked on photographs. **Active:** Bhavith verifies it on real phone video and decides whether it works |
 | [CORE-03](../requirements/core/core-03-resource-monitoring/PRD.md) | [#4](https://github.com/ysujith728/orbit-edge-x/issues/4) | [M01](https://github.com/ysujith728/orbit-edge-x/milestone/1) | Real resource sample collection and capability profiling | Vignesh | Sujith | 2026-12-24 | Accepted — [PR #27 merged](https://github.com/ysujith728/orbit-edge-x/pull/27); CI passed |
 | [CORE-04](../requirements/core/core-04-communication-peer/PRD.md) | [#5](https://github.com/ysujith728/orbit-edge-x/issues/5) | [M01](https://github.com/ysujith728/orbit-edge-x/milestone/1) | HTTP transport, optional NanoMQ adapter and peer execution interface | Harshith | Bhavith | 2026-12-27 | Accepted, [PR #40](https://github.com/ysujith728/orbit-edge-x/pull/40). Real NanoMQ broker tested, [PR #51](https://github.com/ysujith728/orbit-edge-x/pull/51) |
 | [CORE-05](../requirements/core/core-05-handover-context/PRD.md) | [#6](https://github.com/ysujith728/orbit-edge-x/issues/6) | [M02](https://github.com/ysujith728/orbit-edge-x/milestone/2) | Topology-based handover hints | Sujith | Bhavith | 2027-01-02 | Accepted — [PR #21 merged](https://github.com/ysujith728/orbit-edge-x/pull/21); CI passed |
@@ -42,7 +44,8 @@ GitHub tracking: [all issues](https://github.com/ysujith728/orbit-edge-x/issues)
 | Owner | Peer | Target (IST) | Work and acceptance |
 |---|---|---|---|
 | Sujith | Vignesh | 2 Jan | [#73](https://github.com/ysujith728/orbit-edge-x/issues/73) coverage and payload UI. Automated checks passed. Check projector in room. |
-| Bhavith | Vignesh | 4 Jan | [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) consented detector sample and [#43](https://github.com/ysujith728/orbit-edge-x/issues/43) independent ground truth for Sujith's arrival checks. |
+| Bhavith | Sujith | 4 Jan | [#79](https://github.com/ysujith728/orbit-edge-x/issues/79) YOLO pose model for Ghost View on real phones, on branch `feature/core-15-visual-search`. |
+| Bhavith | Vignesh | 4 Jan | [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) YOLO on a consented phone clip, 30 pictures counted by hand, and [#43](https://github.com/ysujith728/orbit-edge-x/issues/43) independent ground truth for Sujith's arrival checks. |
 | Vignesh | Sujith | 4 Jan | [#74](https://github.com/ysujith728/orbit-edge-x/issues/74) paired interface bytes and compute cost. Report unavailable comparisons honestly. |
 | Harshith | Sujith | 4 Jan | [#75](https://github.com/ysujith728/orbit-edge-x/issues/75) failure timings, replay reconciliation and separate NanoMQ trial. |
 

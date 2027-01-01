@@ -106,6 +106,49 @@ Input: real CPU readings from one laptop in normal use, two recordings of 110 se
 
 **Observation.** Our dashboard chart showed that the forecast overreacted, so we improved it. It is **still not better than assuming no change**. We therefore do not claim that CPU forecasting helps yet. Predicting a *person's arrival* does work, and that is what wakes the next camera. Follow-up: [issue #69](https://github.com/ysujith728/orbit-edge-x/issues/69).
 
+## Experiment 8. The eleven acceptance checks, run by one command
+
+Input: generated pictures, one computer, real local HTTP. Date: 1 January 2027. Command: `python -m orbit_edge.live rehearse`.
+
+| Check | Observed |
+|---|---|
+| Joining, wrong token, records, completed walk, stopped walk, camera off, search, report | All passed |
+| A stopped laptop is shown as lost | After 5.4 s |
+| Head away for 30 s | 222 pictures analysed, 177 records waited, 0 lost, all delivered 3.5 s after it returned |
+| Camera 2 woken before the person | 1.9 s |
+| Picture of a search result, and Ghost View | Sent by the laptop that owns the camera |
+
+**Observation.** All 11 checks and 2 video checks passed on one computer. They still have to pass with phones and two laptops. `python -m orbit_edge.live field-check` guides the team through the same list.
+
+## Experiment 9. How good is the detector on pictures people have labelled?
+
+Input: 150 COCO val2017 photographs that contain people, chosen at random with seed 20270104. YOLO11n was not trained on them. CPU only, confidence 0.4. Command: `python experiments/detector_check.py --annotations <instances_val2017.json>`.
+
+| People | Found correctly | Wrong boxes | Missed | Precision | Recall |
+|---|---|---|---|---|---|
+| At least a quarter of the picture height | 219 | 14 | 46 | 94% | 83% |
+| All sizes | 331 | 36 | 211 | 90% | 61% |
+
+Middle detection time was 69 ms per picture.
+
+**Observation.** Boxes are usually right, but small and partly hidden people are missed. Place phones so that a walker fills at least a quarter of the picture height. COCO photographs are not phone video of our route, so Bhavith's clip check in [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) is still needed.
+
+## Experiment 10. Real walking people, search and Ghost View
+
+Input: the public OpenCV sample `vtest.avi`, real pedestrians seen from above, played as one camera on one computer with YOLO11n.
+
+| Measurement | Result |
+|---|---|
+| Records sent, lost, repeated | 1,113, 0, 0 |
+| Picture to Head delay, median and p95 | 154 ms and 278 ms |
+| Pictures analysed per second, without and with Ghost View open | 4.8 and 4.8 |
+| People drawn as figures, middle value per view | 7, all matched to their track |
+| Sent per second for the same camera | Ghost 3.2 KB, real video 177 KB |
+
+**Colour names.** The clothing of 77 people in COCO val2017 photographs was labelled by eye with help from an AI assistant before the program's answers were opened. The program named 64 and was right for 45 (70%). It said "unknown" for 13. White in shade, dark blue and striped clothes are the usual mistakes.
+
+**Observation.** Ghost View first drew almost nobody in this video, because distant people were too small. Each tracked person is now enlarged before the model looks. Colour search is a helpful filter, not proof. Ask by object and time first.
+
 ## Earlier measurements
 
 - **Resource monitoring, real laptop (Vignesh, i7-12700H).** CPU rose from 5.4% to 26.8% under 8 load processes, and the headroom score fell from 0.660 to 0.530. [Details](../docs/progress/module-1/vignesh.md).
@@ -115,7 +158,7 @@ Input: real CPU readings from one laptop in normal use, two recordings of 110 se
 
 | Item | Owner | Due |
 |---|---|---|
-| Run the [setup guide](../docs/SETUP.md) with two phones and two laptops, and record FPS and delay | All, led by Sujith | 4 January |
+| Run the [setup guide](../docs/SETUP.md) with two phones and two laptops, then `python -m orbit_edge.live field-check` on the Head's laptop | All, led by Sujith | 4 January |
 | 20 labelled walks, each alert reviewed on the dashboard | Sujith runs, Bhavith labels | 4 January |
 | Save `python -m orbit_edge.live report` after each run | Sujith | 4 January |
 | Unplug a laptop during the run and time the map change | Harshith | 4 January |

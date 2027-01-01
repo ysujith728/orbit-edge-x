@@ -11,7 +11,7 @@ from src.edge_ai.phone_stream import (
     StreamStats,
     WebcamSource,
 )
-from src.edge_ai.video_source import Frame, VideoSource
+from src.edge_ai.video_source import Frame, VideoSource, steady_ms
 
 WIDTH, HEIGHT = 160, 120
 BLOCK_W, BLOCK_H = 20, 60
@@ -76,7 +76,10 @@ class SyntheticWalkSource:
 
         self._next = max(self._next + self._period, time.monotonic())
         time.sleep(max(0.0, self._next - time.monotonic()))
-        pixels = np.zeros((HEIGHT, WIDTH, 3), dtype="uint8")
+        # A dim corridor, darker than the block detector's limit, so a viewer sees a place.
+        pixels = np.full((HEIGHT, WIDTH, 3), 30, dtype="uint8")
+        pixels[90:] = 18
+        pixels[28:90, 62:96] = 12
         elapsed = time.monotonic() - self._start
         for walk in self._walks:
             progress = (elapsed - walk.starts_s) / walk.lasts_s
@@ -84,7 +87,7 @@ class SyntheticWalkSource:
                 x = int(progress * (WIDTH - BLOCK_W))
                 pixels[30 : 30 + BLOCK_H, x : x + BLOCK_W] = walk.bgr
         self._sequence += 1
-        return Frame(pixels, self.camera_id, self._sequence, time.time_ns() // 1_000_000)
+        return Frame(pixels, self.camera_id, self._sequence, steady_ms())
 
     def close(self) -> None:
         pass

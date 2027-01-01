@@ -50,7 +50,7 @@ def dominant_colour(
         lower_bound = upper_bound
     grey = saturation < 0.2
     names[grey] = "grey"
-    names[grey & (high > 0.8)] = "white"
+    names[grey & (high > 0.7)] = "white"
     names[high < 0.2] = "black"
     values, counts = np.unique(names, return_counts=True)
     best = int(counts.argmax())

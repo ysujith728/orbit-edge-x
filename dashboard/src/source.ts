@@ -1,6 +1,6 @@
 import {
-  type Delta, type History, type Report, type SearchAnswer, type Snapshot, type Verdict, type WhatIfAnswer,
-  parseDelta, parseHistory, parseReport, parseSearch, parseSnapshot, parseWhatIf,
+  type Box, type ClipIndex, type ClipLink, type Delta, type GhostFrame, type History, type Report, type SearchAnswer, type Snapshot, type Verdict, type WhatIfAnswer,
+  parseBoxes, parseClipIndex, parseClipLink, parseDelta, parseGhost, parseHistory, parseReport, parseSearch, parseSnapshot, parseWhatIf,
 } from './contracts';
 
 export interface StreamHandlers {
@@ -16,6 +16,12 @@ export interface StateSource {
   stream(handlers: StreamHandlers): () => void;
 }
 
+export interface Picture { src: string; at_ms: number; boxes: Box[]; synthetic: boolean; release: () => void }
+export interface Reel extends ClipIndex { picture(at: number): Promise<Picture> }
+
+/** `bytes` is what the laptop sent for this update. */
+export type Feed<T> = () => Promise<{ value: T; bytes: number } | null>;
+
 export interface DashboardSource extends StateSource {
   ask(question: string): Promise<SearchAnswer>;
   whatIf(node: string): Promise<WhatIfAnswer>;
@@ -25,6 +31,11 @@ export interface DashboardSource extends StateSource {
   reportUrl: string | null;
   review(alertId: string, verdict: Verdict, note: string): Promise<void>;
   logMissed(note: string): Promise<void>;
+  /** Kept pictures of one camera, sent straight from its laptop. At most one minute. */
+  clip(camera: string, since: number, until: number): Promise<Reel>;
+  /** Each returns a function that fetches what is newest, or null when nothing has changed. */
+  live(camera: string): Promise<Feed<Picture>>;
+  ghost(camera: string): Promise<Feed<GhostFrame>>;
 }
 
 export function liveSource(baseUrl: string): DashboardSource {
@@ -47,7 +58,54 @@ export function liveSource(baseUrl: string): DashboardSource {
     if (!reply.ok) throw new Error((await reply.text()).slice(0, 200) || `Request failed (${reply.status})`);
     return reply.json();
   }
+  async function link(camera: string, window: { live: 'video' | 'ghost' } | { since: string; until: string }): Promise<ClipLink> {
+    const url = new URL('/v1/clips/link', base);
+    url.search = new URLSearchParams({ camera, ...window }).toString();
+    return parseClipLink(await result(await fetch(url, { credentials: 'include', cache: 'no-store' })));
+  }
+  /** Ask the laptop itself. Its address came from the Head and the link is already signed. */
+  async function fromLaptop(url: string, node: string): Promise<Response> {
+    const reply = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
+      .catch(() => { throw new Error(`No video from ${node}. Check that it is on this network and video is turned on`); });
+    if (reply.status === 404) throw new Error('No picture from this camera right now');
+    if (reply.status === 501) throw new Error(`Ghost view is off on ${node}. It needs the pose model`);
+    if (!reply.ok) throw new Error(`${node} refused the picture (${reply.status})`);
+    return reply;
+  }
+  async function picture(url: string, node: string): Promise<Picture> {
+    return show(await fromLaptop(url, node));
+  }
+  async function show(reply: Response): Promise<Picture> {
+    const boxes = parseBoxes(JSON.parse(reply.headers.get('X-Orbit-Boxes') ?? '[]'));
+    const src = URL.createObjectURL(await reply.blob());
+    return {
+      src, boxes, at_ms: Number(reply.headers.get('X-Orbit-At')), synthetic: reply.headers.get('X-Orbit-Synthetic') === 'true',
+      release: () => URL.revokeObjectURL(src),
+    };
+  }
+  /** Renews its link while somebody watches, and asks only for what is newer than the last update. */
+  async function feed<T extends { at_ms: number }>(camera: string, live: 'video' | 'ghost', read: (reply: Response) => Promise<T>): Promise<Feed<T>> {
+    let open = await link(camera, { live });
+    let renewAt = Date.now() + 40_000;
+    let after = 0;
+    return async () => {
+      if (Date.now() > renewAt) { open = await link(camera, { live }); renewAt = Date.now() + 40_000; }
+      const reply = await fromLaptop(`${live === 'ghost' ? open.ghost_url : open.picture_url}&after=${after}`, open.node_id);
+      if (reply.status === 204) return null;
+      const bytes = (await reply.clone().arrayBuffer()).byteLength;
+      const value = await read(reply);
+      after = value.at_ms;
+      return { value, bytes };
+    };
+  }
   return {
+    live: (camera) => feed(camera, 'video', show),
+    ghost: (camera) => feed(camera, 'ghost', async (reply) => parseGhost(await reply.json())),
+    async clip(camera, since, until) {
+      const open = await link(camera, { since: String(Math.max(0, Math.floor(since))), until: String(Math.ceil(until)) });
+      const index = parseClipIndex(await (await fromLaptop(open.index_url!, open.node_id)).json());
+      return { ...index, picture: (at) => picture(`${open.picture_url}&at=${at}`, open.node_id) };
+    },
     async ask(text) { return parseSearch(await question('/v1/ask', 'q', text)); },
     async history() { return parseHistory(await question('/v1/history')); },
     async report() { return parseReport(await question('/v1/report')); },

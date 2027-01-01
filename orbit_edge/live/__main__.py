@@ -2,6 +2,7 @@
 
     python -m orbit_edge.live demo
     python -m orbit_edge.live head --topology examples/two-phones.json --lan
+    python -m orbit_edge.live rehearse
     python -m orbit_edge.live worker --node laptop-a --head http://HEAD-IP:8765 \\
         --host 0.0.0.0 --advertise MY-IP --camera phone-1=http://PHONE-IP:8080/video
 
@@ -14,6 +15,7 @@ import json
 import os
 import time
 from pathlib import Path
+from urllib.request import ProxyHandler, build_opener, install_opener
 
 from orbit_edge.pacing import PaceConfig
 
@@ -64,6 +66,10 @@ def main() -> None:
     worker.add_argument("--max-fps", type=float, default=5)
     worker.add_argument("--idle-fps", type=float, default=2,
                         help="rate for a quiet camera; equal to --max-fps turns pacing off")
+    worker.add_argument("--clip-minutes", type=float, default=10,
+                        help="how long pictures stay in memory; 0 keeps none and turns video off")
+    worker.add_argument("--pose-model", default="yolo11n-pose.pt",
+                        help="model for Ghost View, used only while somebody watches; none turns it off")
     worker.add_argument("--data-dir", type=Path, default=Path("runtime"))
     fake = commands.add_parser("fake-phone", help="serve one JPEG as a camera stream")
     fake.add_argument("--image", type=Path, required=True)
@@ -76,7 +82,26 @@ def main() -> None:
     report = commands.add_parser("report", help="save the measured results of a run")
     report.add_argument("--head", default="http://127.0.0.1:8765")
     report.add_argument("--output", type=Path, default=Path("runtime"))
+    rehearse = commands.add_parser("rehearse", help="run the acceptance checks on one computer")
+    rehearse.add_argument("--outage", type=float, default=30, help="seconds without the Head")
+    rehearse.add_argument("--output", type=Path, default=Path("runtime") / "rehearsal")
+    field = commands.add_parser("field-check", help="guide the same checks with real phones")
+    field.add_argument("--head", default="http://127.0.0.1:8765")
+    field.add_argument("--output", type=Path, default=Path("runtime") / "field-check")
     args = parser.parse_args()
+    # Everything here is on the local network, so a system web proxy must not get in between.
+    install_opener(build_opener(ProxyHandler({})))
+
+    if args.command in {"rehearse", "field-check"}:
+        from . import acceptance
+
+        if args.command == "rehearse":
+            results = acceptance.rehearse(args.output, outage_s=args.outage)
+        else:
+            results = acceptance.field_check(args.head, args.output)
+        passed = sum(result.outcome == "passed" for result in results)
+        print(f"\n{passed} of {len(results)} passed. Saved {args.output / 'acceptance.md'}")
+        raise SystemExit(0 if passed == len(results) else 1)
 
     if args.command == "check":
         from . import check as checks
@@ -155,15 +180,19 @@ def main() -> None:
             allow_lan_workers=args.lan,
             dashboard_peers=frozenset({"127.0.0.1", *args.dashboard_peer}),
         )
-        web.run_app(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port)
+        web.run_app(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port,
+                    shutdown_timeout=2)
         return
 
     if args.host == "0.0.0.0" and not args.advertise:
         parser.error("--advertise is required with --host 0.0.0.0")
+    if not 0 <= args.clip_minutes <= 60:
+        parser.error("--clip-minutes must be between 0 and 60")
     node_token = _secret("ORBIT_TESTBED_NODE_TOKEN", parser)
     targets = _cameras(args.camera, parser)
     import numpy as np
 
+    from orbit_edge.clips import ClipStore
     from src.edge_ai.detector import YoloDetector
     from src.edge_ai.video_source import Frame
 
@@ -173,11 +202,22 @@ def main() -> None:
     detector = YoloDetector(args.model, args.confidence)
     print("Warming up the detector...", flush=True)
     detector.detect(Frame(np.zeros((480, 640, 3), dtype="uint8"), "warm-up", 1, 1))
+    pose = None
+    if args.pose_model != "none" and args.clip_minutes:
+        from orbit_edge.clips.ghost import YoloPose
+
+        try:
+            pose = YoloPose(args.pose_model)
+        except Exception as error:  # noqa: BLE001 - Ghost View must never stop the cameras
+            print(f"Ghost View is off: {type(error).__name__} while loading {args.pose_model}. "
+                  "Connect to the internet once so it can download.", flush=True)
     edge = EdgeWorker(
         node_id=args.node, head_url=args.head, join_token=join_token, node_token=node_token,
         cameras={name: open_camera(name, target) for name, target in targets.items()},
         detector=detector, model=Path(args.model).stem, data_dir=args.data_dir,
         host=args.host, advertise=args.advertise, port=args.port,
+        pose=pose,
+        clips=ClipStore(keep_ms=round(args.clip_minutes * 60_000)) if args.clip_minutes else None,
         pace=PaceConfig(idle_fps=min(args.idle_fps, args.max_fps), active_fps=args.max_fps),
     )
     edge.start()

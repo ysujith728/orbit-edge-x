@@ -3,7 +3,7 @@ import { type CameraState, type Link, type Snapshot } from './contracts';
 import { currentLeader, displayStatus, telemetryStale } from './state';
 import { cameraStatus, Meter, Status } from './ui';
 
-const ROW_PX = 164;
+const ROW_PX = 218;
 const middle = (index: number, count: number) => ((index + 0.5) / count) * 100;
 
 /** Cameras follow the order of their laptops, so stream lines do not cross. */
@@ -44,20 +44,21 @@ export function LiveMap({ snapshot, now, selected, onSelect }: {
     link.kind === 'predicted' && cameraY.has(link.source) && cameraY.has(link.target));
 
   return <section className="panel topology">
-    <header className="panel-head"><div><h2>Connections</h2><p>Cameras, laptops and the Head</p></div>
+    <header className="panel-head"><div><h2>Connections</h2><p className="line-note">Thick lines carry video. Thin lines carry only text.</p></div>
       <ul className="map-legend" aria-label="Line meanings">
         <li className="line-live">Connected</li><li className="line-waiting">Waiting</li>
         <li className="line-down">Lost</li><li className="line-predicted">Expected arrival</li>
       </ul>
     </header>
     <div className="topology-body">
+      {nodes.length > 0 && <div className="map-captions" aria-hidden="true"><span>Phones film</span><span>Laptops analyse the video</span><span>The Head gets text</span></div>}
       {nodes.length ? <div className="live-map" style={{ minHeight: Math.max(cameras.length, nodes.length) * ROW_PX }}>
         <svg className="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {cameras.map((camera) => <path key={camera.camera_id}
-            className={`line-${links.get(`stream:${camera.camera_id}`)?.status ?? 'unknown'}`}
+            className={`carries-video line-${links.get(`stream:${camera.camera_id}`)?.status ?? 'unknown'}`}
             d={`M27 ${cameraY.get(camera.camera_id)} L38 ${nodeY.get(camera.node_id) ?? 50}`} />)}
           {nodes.map((node) => <path key={node.node_id}
-            className={`line-${links.get(`control:${node.node_id}`)?.status ?? 'unknown'}`}
+            className={`carries-text line-${links.get(`control:${node.node_id}`)?.status ?? 'unknown'}`}
             d={`M66 ${nodeY.get(node.node_id)} L77 50`} />)}
           {predicted.map((link) => <path key={link.id} className="line-predicted"
             d={`M27 ${cameraY.get(link.source)} C35 ${cameraY.get(link.source)} 35 ${cameraY.get(link.target)} 27 ${cameraY.get(link.target)}`} />)}
@@ -88,7 +89,7 @@ export function LiveMap({ snapshot, now, selected, onSelect }: {
         <div className="map-column map-head">
           <div className={`head-node map-item ${headUp ? '' : 'head-lost'}`} style={{ top: '50%' }}>
             <span className="head-icon">{headUp ? <ShieldCheck size={20} /> : <TriangleAlert size={20} />}</span>
-            <div><span className="head-label">HEAD</span><strong>{fixed?.node_id ?? leader?.node_id ?? 'No active leader'}</strong>
+            <div><span className="head-label">Head</span><strong>{fixed?.node_id ?? leader?.node_id ?? 'No active leader'}</strong>
               <small>{fixed ? 'Fixed Head, no election yet' : leader ? 'Elected Head' : 'Coordination unavailable'}</small></div>
           </div>
         </div>

@@ -41,7 +41,11 @@ These are version 1 additions. Older dashboards and Heads ignore fields they do 
 | `GET /v1/snapshot`, `/v1/events/live`, `/v1/ask`, `/v1/what-if` | The dashboard on the Head's own computer |
 | `GET /v1/history`, `/v1/report`, `POST /v1/alerts/{id}/review`, `POST /v1/alerts/missed` | The dashboard on the Head's own computer. Only JSON from its own page is accepted |
 | `GET /v1/health` | Any laptop, for the pre-run check |
+| `GET /v1/clips/link` | The dashboard on the Head's own computer. Returns a signed link, never a picture |
 | `POST /v1/search` on each worker | The Head, with the join token |
+| `GET /v1/clips/index`, `/v1/clips/picture`, `/v1/clips/ghost` on each worker | Anyone holding a signed link for that camera and time |
+
+**Video on request.** A worker keeps analysed pictures that show a detection, in memory, for 10 minutes by default (`--clip-minutes`, 0 turns video off). A clip link covers one camera for at most one minute and expires after 5 minutes. A live link expires after 1 minute and is renewed while someone watches. A ghost link returns 17 body points per person as JSON and cannot open the picture. `after` names the last update a viewer has, and 204 means nothing newer. Links are signed with a key derived from the join token. `StreamUpdate.video_bytes` is an optional count of picture bytes sent to viewers, and the report adds it to `totals.video_bytes`. Connections are not encrypted until CORE-19, so use a private network.
 
 Registration and telemetry replies include `head_time_ms`. Workers use it to report in Head time, so laptop clocks need not match.
 

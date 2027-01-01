@@ -15,7 +15,8 @@ export function Traffic({ report, count }: { report: Report; count: number }) {
   const [rate, setRate] = useState(2);
   const [streams, setStreams] = useState(Math.max(1, Math.min(64, count)));
   const result = traffic(report, streams, rate);
-  const max = result && Math.max(result.video, result.bytes);
+  const opened = report.totals.video_bytes;
+  const max = result && Math.max(result.video, result.bytes, opened ?? 0);
   const bar = (label: string, bytes: number) => <div className="comparison">
     <span>{label}</span><b>{size(bytes)}</b>
     <div><i style={{ width: max ? bytes * 100 / max + '%' : 0, minWidth: bytes ? 1 : 0 }} /></div>
@@ -23,7 +24,7 @@ export function Traffic({ report, count }: { report: Report; count: number }) {
   return <section className="panel traffic">
     <header className="panel-head"><div><h2>What crosses the network?</h2>
       <p>Compare the Head’s incoming metadata with continuous video over the same {duration(report.duration_s)}.</p></div>
-      <span className="map-key">Scenario model</span></header>
+      <span className="tag">Scenario model</span></header>
     <div className="traffic-body">
       <div><label>Continuous streams
         <select value={streams} onChange={e => setStreams(Number(e.target.value))}>
@@ -34,9 +35,10 @@ export function Traffic({ report, count }: { report: Report; count: number }) {
         <small>Adjust the model locally. Camera settings stay unchanged.</small>
       </div>
       {result ? <div>
-        {bar('Video to one server · model', result.video)}
-        {bar('Metadata to Head · report', result.bytes)}
-        <p aria-live="polite">Metadata averaged <b>{result.kbps.toFixed(2)} kbps</b> · {result.share > 0 && result.share < .01 ? '<0.01' : result.share.toFixed(2)}% of modelled video bytes.</p>
+        {bar('Video to one server (modelled)', result.video)}
+        {opened !== null && bar('Video and ghost views opened (counted)', opened)}
+        {bar('Metadata to the Head (counted)', result.bytes)}
+        <p aria-live="polite">Metadata averaged <b>{result.kbps.toFixed(2)} kbps</b>, {result.share > 0 && result.share < .01 ? '<0.01' : result.share.toFixed(2)}% of modelled video bytes.</p>
       </div> : <p>Waiting for a nonzero run duration.</p>}
     </div>
     <p>Payload only. The counter covers stream updates and track request bodies. Phone-to-worker video, protocol overhead and other traffic are excluded. Measure interface bytes separately.</p>

@@ -111,3 +111,23 @@ def test_missed_entries_are_forgotten_after_the_late_window():
 def test_invalid_limits():
     with pytest.raises(ValueError):
         ArrivalMonitor(limit=0)
+
+
+def test_one_person_lingering_at_the_exit_is_expected_only_once():
+    monitor = ArrivalMonitor()
+    first, _ = waiting(monitor, "1", 1_000)
+    again, _ = waiting(monitor, "1", 4_000)
+    assert first is not None and again is None
+    assert len(monitor.pending()) == 1
+    (arrived,) = monitor.observe(seen("b", "7", 6_000))
+    assert arrived.status is ArrivalStatus.ARRIVED
+    assert monitor.tick(60_000, live) == ()
+
+
+def test_an_on_time_record_delivered_after_the_alert_still_resolves_it():
+    monitor = ArrivalMonitor(grace_ms=0)
+    waiting(monitor)
+    (missing,) = monitor.tick(9_000, live)
+    assert missing.status is ArrivalStatus.MISSING
+    (late,) = monitor.observe(seen("b", "7", 3_000))
+    assert late.status is ArrivalStatus.ARRIVED_LATE and late.arrival_id == missing.arrival_id

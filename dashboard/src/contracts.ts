@@ -61,6 +61,8 @@ export interface Alert {
   source_camera_id: string | null;
   target_camera_id: string | null;
   hidden_area: string | null;
+  /** When the person was last seen leaving. Older Heads do not send it. */
+  left_at_ms: number | null;
   review: Review | null;
 }
 
@@ -108,7 +110,7 @@ export interface Report {
   site: string;
   duration_s: number;
   synthetic: boolean | null;
-  totals: { records: number; duplicates: number; replayed: number; text_bytes: number; pictures_analysed: number };
+  totals: { records: number; duplicates: number; replayed: number; text_bytes: number; pictures_analysed: number; video_bytes: number | null };
   delay_ms: Spread | null;
   wake_lead_ms: Spread | null;
   arrivals: { pending: number; arrived: number; missing: number; arrived_late: number; unverifiable: number };
@@ -125,11 +127,21 @@ export interface HeadInfo {
   mode: 'fixed' | 'elected';
 }
 
+export interface Sighting {
+  node_id: string; camera_id: string; local_track_id: string; label: string;
+  colour: string | null; first_seen_ms: number; last_seen_ms: number;
+}
+
+/** One tracked object in a picture. Edges are left, top, right and bottom, from 0 to 1. */
+export interface Box { track_id: string; label: string; colour: string | null; edges: [number, number, number, number] }
+export interface ClipLink { node_id: string; expires_ms: number; index_url: string | null; picture_url: string | null; ghost_url: string | null }
+export interface GhostFigure { track_id: string | null; colour: string | null; points: ([number, number] | null)[] }
+/** Body points and outlines of one moment. It holds no picture. */
+export interface GhostFrame { at_ms: number; aspect: number; figures: GhostFigure[]; outlines: Box[]; synthetic: boolean }
+export interface ClipIndex { at_ms: number[]; keep_ms: number; synthetic: boolean }
+
 export interface SearchAnswer {
-  sightings: {
-    node_id: string; camera_id: string; local_track_id: string; label: string;
-    colour: string | null; first_seen_ms: number; last_seen_ms: number;
-  }[];
+  sightings: Sighting[];
   answered: string[];
   unavailable: string[];
   ignored_words: string[];
@@ -306,6 +318,7 @@ function alert(value: unknown): Alert {
     source_camera_id: nullable(item.source_camera_id, string),
     target_camera_id: nullable(item.target_camera_id, string),
     hidden_area: nullable(item.hidden_area, string),
+    left_at_ms: nullable(item.left_at_ms, timestamp),
     review: nullable(item.review, (entry) => {
       const row = object(entry);
       return {
@@ -366,6 +379,7 @@ export function parseReport(value: unknown): Report {
     totals: {
       records: integer(totals.records), duplicates: integer(totals.duplicates), replayed: integer(totals.replayed),
       text_bytes: integer(totals.text_bytes), pictures_analysed: integer(totals.pictures_analysed),
+      video_bytes: nullable(totals.video_bytes, integer),
     },
     delay_ms: nullable(item.delay_ms, spread), wake_lead_ms: nullable(item.wake_lead_ms, spread),
     arrivals: {
@@ -406,6 +420,56 @@ export function parseSearch(value: unknown): SearchAnswer {
     answered: array(item.answered, string), unavailable: array(item.unavailable, string),
     ignored_words: array(item.ignored_words, string), complete: boolean(item.complete),
     answer_bytes: integer(item.answer_bytes),
+  };
+}
+
+const webAddress = (value: unknown): string => {
+  const address = string(value);
+  if (!['http:', 'https:'].includes(new URL(address).protocol)) throw new Error('Expected a web address');
+  return address;
+};
+
+export function parseClipLink(value: unknown): ClipLink {
+  const item = object(value);
+  return {
+    node_id: string(item.node_id), expires_ms: timestamp(item.expires_ms),
+    index_url: nullable(item.index_url, webAddress), picture_url: nullable(item.picture_url, webAddress),
+    ghost_url: nullable(item.ghost_url, webAddress),
+  };
+}
+
+export function parseClipIndex(value: unknown): ClipIndex {
+  const item = object(value);
+  version(item.schema_version);
+  return { at_ms: array(item.at_ms, timestamp), keep_ms: integer(item.keep_ms), synthetic: boolean(item.synthetic) };
+}
+
+export function parseBoxes(value: unknown): Box[] {
+  return array(value, (entry) => {
+    const item = object(entry);
+    const edges = array(item.edges, (edge) => number(edge, 1));
+    if (edges.length !== 4 || edges[0] >= edges[2] || edges[1] >= edges[3]) throw new Error('Invalid box');
+    return { track_id: string(item.track_id), label: string(item.label), colour: nullable(item.colour, string), edges: edges as Box['edges'] };
+  });
+}
+
+export function parseGhost(value: unknown): GhostFrame {
+  const item = object(value);
+  version(item.schema_version);
+  const aspect = number(item.aspect, 10);
+  if (aspect < 0.1) throw new Error('Invalid picture shape');
+  return {
+    at_ms: timestamp(item.at_ms), aspect, outlines: parseBoxes(item.outlines), synthetic: boolean(item.synthetic),
+    figures: array(item.figures, (entry) => {
+      const row = object(entry);
+      const points = array(row.points, (point) => nullable(point, (pair) => {
+        const spot = array(pair, (edge) => number(edge, 1));
+        if (spot.length !== 2) throw new Error('Invalid point');
+        return spot as [number, number];
+      }));
+      if (points.length !== 17) throw new Error('Expected 17 body points');
+      return { track_id: nullable(row.track_id, string), colour: nullable(row.colour, string), points };
+    }),
   };
 }
 

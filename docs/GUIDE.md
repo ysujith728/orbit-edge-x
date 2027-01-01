@@ -168,6 +168,10 @@ Watch also counts configured feeds and routes. A laptop may still answer heartbe
 
 ![Watch page with a generated alert and both feeds verified](images/edge-watch.png)
 
+**Cameras** is for finding someone. A search shows pictures from every laptop that saw a match. Live cameras open as **Ghost View** first, which shows movement without a picture. Video goes straight from the laptop to the screen, and only while somebody looks.
+
+![Search results with a picture from each laptop, on generated input](images/cameras.png)
+
 **System** is for the technical team: connections, laptop load and the CPU forecast.
 
 ![System page with connections and a CPU chart](images/system.png)

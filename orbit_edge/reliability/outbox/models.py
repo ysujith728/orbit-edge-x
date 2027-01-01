@@ -125,6 +125,11 @@ class FlushSummary:
     dead_lettered: int = 0
     invalid_acks: int = 0
     errors: tuple[str, ...] = ()
+    refused: int = 0
+
+
+class RefusedForever(Exception):
+    """The receiver will never accept this record, so sending it again is pointless."""
 
 
 @dataclass(frozen=True)
@@ -140,6 +145,7 @@ class OutboxStats:
     invalid_ack_count: int
     retry_count: int
     timeout_count: int
+    refused_count: int = 0
 
 
 class Sender(Protocol):

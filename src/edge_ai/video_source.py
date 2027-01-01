@@ -9,6 +9,13 @@ from typing import Any, Protocol
 
 Image = Any
 
+_WALL_MINUS_STEADY = time.time() - time.monotonic()
+
+
+def steady_ms() -> int:
+    """Wall time that never jumps, so a clock correction cannot stop a camera."""
+    return int((_WALL_MINUS_STEADY + time.monotonic()) * 1000)
+
 
 @dataclass(frozen=True)
 class Frame:
@@ -70,7 +77,7 @@ class OpenCVVideoSource:
             raise ValueError("video source returned an invalid frame")
         self._sequence += 1
         return Frame(
-            pixels, self.camera_id, self._sequence, time.time_ns() // 1_000_000
+            pixels, self.camera_id, self._sequence, steady_ms()
         )
 
     def close(self) -> None:

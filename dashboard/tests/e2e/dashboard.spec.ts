@@ -113,6 +113,105 @@ test('search names a laptop that did not answer', async ({ page }) => {
   await expect(page.locator('.ask-results')).toContainText('no answer from edge-charlie');
 });
 
+test('a search shows pictures from each laptop and opens the clip', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'Cameras');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.locator('.found > h2')).toHaveText('3 matches from 3 of 4 laptops');
+  await expect(page.getByRole('region', { name: 'edge-delta' })).toContainText('Nothing found');
+  await expect(page.getByRole('region', { name: 'edge-charlie' })).toContainText('Did not answer');
+  const match = page.getByRole('region', { name: 'edge-bravo' }).getByRole('button');
+  await expect(match.locator('img')).toBeVisible();
+  await match.click();
+  const clip = page.getByRole('dialog');
+  await expect(clip.locator('.box:not(.box-other)')).toHaveText('red person');
+  await expect.poll(() => clip.getByLabel('Clip position').inputValue().then(Number)).toBeGreaterThan(2);
+  await clip.getByRole('button', { name: 'Pause clip' }).click();
+  await page.keyboard.press('Escape');
+  await expect(clip).toHaveCount(0);
+});
+
+test('a new alert under the pointer never receives the verdict meant for the old one', async ({ page }) => {
+  const snapshot = fixtureSnapshot(2, Date.now());
+  let stream: WebSocketRoute | undefined;
+  const reviewed: string[] = [];
+  await page.route('**/v1/snapshot', (route) => route.fulfill({ json: snapshot, headers: cors }));
+  await page.route('**/v1/alerts/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': 'Content-Type' } });
+    reviewed.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: {}, headers: cors });
+  });
+  await page.routeWebSocket('**/v1/events/live', (socket) => { stream = socket; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  const queue = page.getByLabel('Choose alert');
+  await expect(queue).toHaveValue('fixture-alert');
+  const arrive = (id: string, step: number) => stream!.send(JSON.stringify({
+    schema_version: 1, sequence: snapshot.sequence + step, timestamp_ms: Date.now(), kind: 'alert', alert: { ...snapshot.alerts[0], id, timestamp_ms: Date.now() },
+  }));
+  // Touch: nothing hovers first, so the fresh card ignores an immediate tap.
+  arrive('second', 1);
+  await expect(queue).toHaveValue('second');
+  await page.getByRole('button', { name: 'False alarm' }).dispatchEvent('click');
+  await page.waitForTimeout(200);
+  expect(reviewed).toEqual([]);
+  // Mouse: resting on the card keeps it in place.
+  await page.locator('.alert').hover();
+  arrive('third', 2);
+  await expect(queue.locator('option')).toHaveCount(3);
+  await expect(queue).toHaveValue('second');
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: 'False alarm' }).click();
+  await expect.poll(() => reviewed).toEqual(['/v1/alerts/second/review']);
+});
+
+test('camera cards never overlap on System with long names at projector size', async ({ page }) => {
+  const snapshot = fixtureSnapshot(2, Date.now());
+  snapshot.site!.cameras[1].name = 'Open air auditorium stage entrance';
+  await page.route('**/v1/snapshot', (route) => route.fulfill({ json: snapshot, headers: cors }));
+  await page.routeWebSocket('**/v1/events/live', () => undefined);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  await open(page, 'System');
+  await page.getByRole('button', { name: 'Projector size' }).click();
+  for (const width of [1920, 1366, 1280]) {
+    await page.setViewportSize({ width, height: 768 });
+    const [first, second] = await page.locator('.camera-card').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().toJSON()));
+    expect(first.bottom, String(width)).toBeLessThanOrEqual(second.top);
+  }
+});
+
+test('live cameras open as ghosts and real video needs a second choice', async ({ page }) => {
+  await page.goto('/');
+  await open(page, 'Cameras');
+  const gate = page.getByRole('article', { name: 'Main gate' });
+  await expect(page.locator('.wall :is(img, svg[role=img])')).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Food court' })).toContainText('Not available');
+  await gate.getByRole('button', { name: 'Watch ghost view' }).click();
+  await expect(gate.getByRole('img', { name: 'Ghost view of Main gate. 1 person' })).toBeVisible();
+  await expect(gate.locator('img')).toHaveCount(0);
+  const arm = gate.locator('.ghost-body path').nth(2);
+  const before = await arm.getAttribute('d');
+  await expect.poll(() => arm.getAttribute('d')).not.toBe(before);
+  await expect(gate.locator('.live-rate')).toContainText('a second of body points, no picture');
+  await gate.getByRole('button', { name: 'Real video' }).click();
+  const view = gate.getByAltText('Live view of Main gate');
+  const first = await view.getAttribute('src');
+  await expect.poll(() => view.getAttribute('src')).not.toBe(first);
+  await gate.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.locator('.wall :is(img, svg[role=img])')).toHaveCount(0);
+});
+
+test('a missed arrival shows the last clip beside the next camera', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'See what the cameras saw' }).click();
+  const view = page.getByRole('dialog');
+  await expect(view.getByAltText('Last clip from Main gate')).toBeVisible();
+  await expect(view.getByAltText('Live view of Stage entrance')).toBeVisible();
+  await view.getByRole('button', { name: 'Close' }).click();
+  await expect(view).toHaveCount(0);
+});
+
 test('the system page scales from one to five laptops with details and a rehearsal', async ({ page }) => {
   await page.goto('/');
   await open(page, 'System');
@@ -150,7 +249,7 @@ test('every page fits a phone, in both themes and at projector size', async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByLabel('Worker count').selectOption('5');
-  for (const name of ['Watch', 'System', 'Results']) {
+  for (const name of ['Watch', 'Cameras', 'System', 'Results']) {
     await open(page, name);
     expect(await noSideScroll(page), name).toBe(true);
   }
@@ -163,6 +262,23 @@ test('every page fits a phone, in both themes and at projector size', async ({ p
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Projector size' }).click();
   expect(await noSideScroll(page)).toBe(true);
+});
+
+test('the sign keeps its words whole on a small projector', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Projector size' }).click();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1920, 1280, 1024, 800]) {
+    await page.setViewportSize({ width, height: 720 });
+    const title = await page.getByRole('heading', { level: 1 }).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)), width: box.width };
+    });
+    expect(title.lines, String(width)).toBeLessThanOrEqual(3);
+    expect(title.width, String(width)).toBeGreaterThan(240);
+    const plates = await page.locator('.overview > div').evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth + 1));
+    expect(plates, String(width)).toBe(true);
+  }
 });
 
 test('live mode never shows sample data while the Head is away', async ({ page }) => {

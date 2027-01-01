@@ -8,6 +8,7 @@ from threading import Event, Thread
 from aiohttp import web
 
 from orbit_edge.arrival import ArrivalMonitor
+from orbit_edge.clips import write_grant
 from orbit_edge.cluster.registry import ClusterRegistry
 from orbit_edge.handover.models import Topology
 from orbit_edge.incidents import IncidentStore
@@ -46,6 +47,7 @@ def build_head(
         fetch=http_fetch(join_token),
         clock_ms=now_ms,
         dashboard_dir=DASHBOARD,
+        sign=lambda grant: write_grant(join_token, grant),
         **options,
     )
     return view, app

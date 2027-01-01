@@ -1,6 +1,13 @@
 import { type CameraState, type Snapshot } from './contracts';
 import { displayStatus } from './state';
 
+/** Two cameras and the unseen stretch between them. */
+export function Brand() {
+  return <svg className="mark" viewBox="0 0 40 24" width="40" height="24" aria-hidden="true">
+    <path d="M7 17C13 3 27 3 33 17" /><circle cx="7" cy="17" r="5" /><circle cx="33" cy="17" r="5" />
+  </svg>;
+}
+
 export function percent(value: number | null): string {
   return value === null ? 'Unavailable' : `${Math.round(value)}%`;
 }
@@ -13,7 +20,7 @@ export function Status({ value }: { value: string }) {
 
 export function Meter({ label, value, stale }: { label: string; value: number | null; stale?: boolean }) {
   return <div className="meter">
-    <div className="meter-label"><span>{label}</span><strong>{percent(value)}{stale && value !== null && <small> · stale</small>}</strong></div>
+    <div className="meter-label"><span>{label}</span><strong>{percent(value)}{stale && value !== null && <small> (stale)</small>}</strong></div>
     <div className="meter-track" aria-hidden="true">
       {value !== null && <div className={value >= 80 ? 'meter-fill hot' : 'meter-fill'} style={{ width: `${value}%` }} />}
     </div>
