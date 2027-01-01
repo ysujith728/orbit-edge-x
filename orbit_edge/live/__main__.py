@@ -2,6 +2,7 @@
 
     python -m orbit_edge.live demo
     python -m orbit_edge.live head --topology examples/two-phones.json --lan
+    python -m orbit_edge.live rehearse
     python -m orbit_edge.live worker --node laptop-a --head http://HEAD-IP:8765 \\
         --host 0.0.0.0 --advertise MY-IP --camera phone-1=http://PHONE-IP:8080/video
 
@@ -14,6 +15,7 @@ import json
 import os
 import time
 from pathlib import Path
+from urllib.request import ProxyHandler, build_opener, install_opener
 
 from orbit_edge.pacing import PaceConfig
 
@@ -80,7 +82,26 @@ def main() -> None:
     report = commands.add_parser("report", help="save the measured results of a run")
     report.add_argument("--head", default="http://127.0.0.1:8765")
     report.add_argument("--output", type=Path, default=Path("runtime"))
+    rehearse = commands.add_parser("rehearse", help="run the acceptance checks on one computer")
+    rehearse.add_argument("--outage", type=float, default=30, help="seconds without the Head")
+    rehearse.add_argument("--output", type=Path, default=Path("runtime") / "rehearsal")
+    field = commands.add_parser("field-check", help="guide the same checks with real phones")
+    field.add_argument("--head", default="http://127.0.0.1:8765")
+    field.add_argument("--output", type=Path, default=Path("runtime") / "field-check")
     args = parser.parse_args()
+    # Everything here is on the local network, so a system web proxy must not get in between.
+    install_opener(build_opener(ProxyHandler({})))
+
+    if args.command in {"rehearse", "field-check"}:
+        from . import acceptance
+
+        if args.command == "rehearse":
+            results = acceptance.rehearse(args.output, outage_s=args.outage)
+        else:
+            results = acceptance.field_check(args.head, args.output)
+        passed = sum(result.outcome == "passed" for result in results)
+        print(f"\n{passed} of {len(results)} passed. Saved {args.output / 'acceptance.md'}")
+        raise SystemExit(0 if passed == len(results) else 1)
 
     if args.command == "check":
         from . import check as checks
@@ -159,7 +180,8 @@ def main() -> None:
             allow_lan_workers=args.lan,
             dashboard_peers=frozenset({"127.0.0.1", *args.dashboard_peer}),
         )
-        web.run_app(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port)
+        web.run_app(app, host="0.0.0.0" if args.lan else "127.0.0.1", port=args.port,
+                    shutdown_timeout=2)
         return
 
     if args.host == "0.0.0.0" and not args.advertise:
