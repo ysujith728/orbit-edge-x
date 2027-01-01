@@ -165,6 +165,10 @@ main { flex: 1; width: 100%; padding-bottom: 48px; }
   .sign-aside { flex-basis: 270px; }
   .overview > div { flex-basis: calc(50% - 3px); }
 }
+@container page (max-width: 760px) {
+  .sign:not(.sign-small) { flex-wrap: wrap; row-gap: 10px; }
+  .sign:not(.sign-small) .sign-aside { flex: 1 0 100%; }
+}
 @media (max-width: 920px) {
   .top { column-gap: 12px; }
   .top nav { gap: 0; }

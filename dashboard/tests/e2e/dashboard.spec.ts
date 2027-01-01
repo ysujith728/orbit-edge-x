@@ -267,13 +267,14 @@ test('every page fits a phone, in both themes and at projector size', async ({ p
 test('the sign keeps its words whole on a small projector', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Projector size' }).click();
+  await page.evaluate(() => document.fonts.ready);
   for (const width of [1920, 1280, 1024, 800]) {
     await page.setViewportSize({ width, height: 720 });
     const title = await page.getByRole('heading', { level: 1 }).evaluate((element) => {
       const box = element.getBoundingClientRect();
       return { lines: Math.round(box.height / parseFloat(getComputedStyle(element).lineHeight)), width: box.width };
     });
-    expect(title.lines, String(width)).toBeLessThanOrEqual(4);
+    expect(title.lines, String(width)).toBeLessThanOrEqual(3);
     expect(title.width, String(width)).toBeGreaterThan(240);
     const plates = await page.locator('.overview > div').evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth + 1));
     expect(plates, String(width)).toBe(true);
