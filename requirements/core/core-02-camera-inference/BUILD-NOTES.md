@@ -7,7 +7,7 @@ Status: Standalone acceptance verified; real model run on a recorded clip; phone
 | 2026-12-19 | — | Specification initialized; implementation pending | Start independent fixture and module skeleton |
 | 2026-12-26 | `032b02f` (`feat/core-02-completion`) | Python 3.11.17: `python -m pytest tests/edge_ai -q` — 18 passed; `python -m pytest -q` — 106 passed; Ruff check and format check passed; `git diff --check` passed. OpenCV read frame 1 from a local 464×832 video. Mocked YOLO adapter test verified `device="cpu"`. | No local YOLO weights and network model download unavailable. Actual model inference, FPS/latency from a real model, and annotated output remain pending. |
 | 2026-12-30 | [PR #53](https://github.com/ysujith728/orbit-edge-x/pull/53) | First real YOLO11n run, CPU only, on two still photographs sent as 30 FPS local streams. Found 1 bus and 6 people, matching the photographs, at about 220 to 260 ms per picture. Weights SHA-256 begins `0ebbc80d4a76` | Consented clip, annotated sample and labelled accuracy |
-| 2027-01-01 | `feature/core-02-real-video-evidence` (from `a51dbf7`) | Real YOLO11n on the CPU through the merged pipeline: 199 of 199 clip frames, no failures, median 30.8 ms inference, 30.2 FPS capture to event. Details below | Phone clip with consenting people, 30 hand-counted pictures, 10-minute live worker, dim and far runs, Vignesh's review |
+| 2027-01-01 | `ddc1d6a` ([PR #80](https://github.com/ysujith728/orbit-edge-x/pull/80)) | Real YOLO11n on the CPU through the merged pipeline: 199 of 199 clip frames, no failures, median 30.8 ms inference, 30.2 FPS capture to event. Details below | Phone clip with consenting people, 30 hand-counted pictures, 10-minute live worker, dim and far runs, Vignesh's review |
 
 The queue is bounded (default 8) and drops the oldest pending frame on saturation;
 the drop count is exposed by the runner. Queue saturation, FIFO order, changing
@@ -86,3 +86,29 @@ Tests on the same computer: `tests/edge_ai` 28 passed; all of `tests` 236 passed
 demo` and `git diff --check` passed. Ruff passes on the CORE-02 files. It still
 reports two lint errors in `src/edge_ai/phone_stream.py` (CORE-13), which this
 change does not touch.
+
+## Field check: tool ready, no physical result yet
+
+No phone run, clip of people or hand count has been recorded. The tool below was
+only rehearsed with a generated stream and placeholder labels; those numbers are
+not evidence. Use a separate output folder, outside Git, for each condition:
+`normal`, `dim` and `far`.
+
+```sh
+python -m orbit_edge.live check --camera phone-1=http://PHONE_IP:8080/video
+python -m experiments.core02_field_check pick --clip CLIP.mp4 --condition normal --output OUTPUT/normal
+python -m experiments.core02_field_check label --output OUTPUT/normal
+python -m experiments.core02_field_check score --model WEIGHTS/yolo11n.pt --output OUTPUT/normal
+python -m experiments.core02_field_check live --camera http://PHONE_IP:8080/video --phone "MODEL" --condition normal --model WEIGHTS/yolo11n.pt --output OUTPUT/normal
+```
+
+- `pick` takes 30 pictures, one at random from each thirtieth of the clip, and
+  saves their numbers before YOLO runs. Label them before running YOLO on the clip.
+- `label` is done by a person, who draws a box around the visible part of everyone.
+- `score` matches each `person` box to at most one labelled person, highest
+  confidence first, at an overlap (IoU) of 0.5 or more. A second box on the same
+  person counts as false. Recall is found / people; precision is found / boxes.
+- `live` starts the normal Head and worker for 10 minutes. Camera FPS comes from
+  all frames received. `inference_ms` is sampled from the worker's status line
+  every 5 seconds, not for every frame. The live source keeps only the newest
+  frame, so skipped frames are reported in place of a queue drop count.
