@@ -122,7 +122,7 @@ Input: generated pictures, one computer, real local HTTP. Date: 1 January 2027. 
 
 ## Experiment 9. How good is the detector on pictures people have labelled?
 
-Input: 150 COCO val2017 photographs that contain people, chosen at random with seed 20270104. YOLO11n was not trained on them. CPU only, confidence 0.4. Command: `python experiments/detector_check.py photos --annotations <instances_val2017.json>`.
+Input: 150 COCO val2017 photographs that contain people, chosen at random with seed 20270104. YOLO11n was not trained on them. CPU only, confidence 0.4. Command: `python experiments/detector_check.py --annotations <instances_val2017.json>`.
 
 | People | Found correctly | Wrong boxes | Missed | Precision | Recall |
 |---|---|---|---|---|---|
