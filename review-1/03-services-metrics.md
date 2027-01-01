@@ -36,7 +36,7 @@
 | Detection | Precision, recall, milliseconds per picture | Speed measured. Accuracy pending labelled clips |
 | Tracking | Identity switches | 0 in 8 transitions, synthetic crossing test |
 | Handover | Correct next camera / journeys | 4 of 5, synthetic. The fifth had no route and was correctly refused |
-| Search | Correct matches, answer time, bytes returned | Bytes measured. Colour accuracy pending |
+| Search | Correct matches, answer time, bytes returned | Bytes measured. Colour names right for 45 of 64 people |
 | Scheduling | Forecast error, decision time, deadline misses | Synthetic decisions tested. Real load pending |
 | Transport | Delivery ratio, median and p95 acknowledgement time | **Measured for HTTP and NanoMQ** |
 | Membership | Time to notice a lost laptop | Limit is 6 s. Physical timing pending |
@@ -48,7 +48,7 @@
 | End-to-end delay | Picture captured until the record reaches the Head | **13 ms, 95% within 34 ms, one computer, generated pictures.** Two laptops pending |
 | Throughput | Pictures analysed per second across all laptops | Pending |
 | CPU and memory use | CORE-03 samples every 2 s | Available live |
-| Network use | Bytes on the network interface, with and without video | Pending |
+| Network use | Bytes on the network interface, with and without video | 38 and 711 KB/s between containers. Two laptops pending |
 | Compute cost and energy | CPU seconds per run. Measure joules separately if available | **About 70% less CPU time on a quiet scene**, one laptop, real detector. Energy unavailable |
 | Wake request lead | Arrival time minus the time the Head first served the wake hint | **1.9 s**, generated walkers. Actual worker acceleration needs a separate observation |
 | Route coverage | Routes with both ends verified / configured routes | Live dashboard. No routes means unavailable. Coverage cannot establish detection accuracy |

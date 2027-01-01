@@ -63,7 +63,8 @@ The live system exchanges HTTP records. We tested **NanoMQ** separately with a r
 - [x] Control room, alert reviews, quiet-scene CPU time experiment and automatic report
 - [x] Eleven acceptance checks pass on one computer with `python -m orbit_edge.live rehearse`
 - [x] Detector measured on 150 labelled photographs. Search with pictures, live video and Ghost View
-- [ ] Room projector check and matched traffic measurements
+- [x] Network saving, network failures and NanoMQ measured between isolated computers (containers)
+- [ ] Room projector check, and one traffic pair on two real laptops
 - [ ] Physical phones and two laptops, guided by `python -m orbit_edge.live field-check`
 - [ ] Hardware table complete
 - [ ] Papers read and verified by the assigned member
