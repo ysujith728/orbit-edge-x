@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from math import cos, sin
+from math import ceil, cos, sin
 from threading import Lock
 from typing import Protocol
 
@@ -17,8 +17,9 @@ from .store import Picture
 POINTS = 17  # COCO order: nose, eyes, ears, shoulders, elbows, wrists, hips, knees, ankles.
 SAME_PERSON = 0.3
 ENOUGH_POINTS = 5
-# Half the usual size found the same people in under half the time on two test photos.
-POSE_SIZE = 320
+# Each tracked person is enlarged into one cell of a sheet, and the model reads the sheet once.
+CELL = 128
+SHEET = (320, 640)
 # After each pose run, rest this many times as long, so detection keeps most of the processor.
 REST = 2
 
@@ -50,25 +51,56 @@ class YoloPose:
         self._point = point
 
     def estimate(self, picture: Picture) -> list[Figure]:
+        """Distant people are too small to read in the whole picture, so look at each one enlarged."""
         import cv2
         import numpy as np
 
+        people = [box for box in picture.boxes if box.label == "person"]
+        if not people:
+            return []
         pixels = cv2.imdecode(np.frombuffer(picture.jpeg, "uint8"), cv2.IMREAD_COLOR)
+        height, width = pixels.shape[:2]
+        across = ceil(len(people) ** 0.5)
+        side = min(SHEET[1], max(SHEET[0], across * CELL))
+        cell = side // across
+        sheet = np.full((side, side, 3), 114, dtype="uint8")
+        places = []
+        for number, box in enumerate(people):
+            x1, y1, x2, y2 = box.edges
+            spare_x, spare_y = (x2 - x1) * 0.15, (y2 - y1) * 0.1
+            left, top = max(0, int((x1 - spare_x) * width)), max(0, int((y1 - spare_y) * height))
+            right = min(width, max(left + 1, ceil((x2 + spare_x) * width)))
+            bottom = min(height, max(top + 1, ceil((y2 + spare_y) * height)))
+            crop = pixels[top:bottom, left:right]
+            scale = (cell - 8) / max(crop.shape[:2])
+            size = (max(1, round(crop.shape[1] * scale)), max(1, round(crop.shape[0] * scale)))
+            crop = cv2.resize(crop, size)
+            row, column = divmod(number, across)
+            x, y = column * cell + 4, row * cell + 4
+            sheet[y : y + crop.shape[0], x : x + crop.shape[1]] = crop
+            places.append((x, y, left, top, scale))
         (result,) = self._model.predict(
-            pixels, device="cpu", conf=self._confidence, imgsz=POSE_SIZE, verbose=False
+            sheet, device="cpu", conf=self._confidence, imgsz=32 * ceil(side / 32), verbose=False
         )
         if result.keypoints is None or result.keypoints.conf is None:
             return []
-        figures = []
-        for edges, points, scores in zip(
-            result.boxes.xyxyn.tolist(), result.keypoints.xyn.tolist(),
+        best: dict[int, tuple[float, tuple]] = {}
+        for (x1, y1, x2, y2), points, scores in zip(
+            result.boxes.xyxy.tolist(), result.keypoints.xy.tolist(),
             result.keypoints.conf.tolist(), strict=True,
         ):
-            figures.append(Figure(tuple(edges), tuple(
-                (x, y) if score >= self._point else None
-                for (x, y), score in zip(points, scores, strict=True)
-            )))
-        return figures
+            number = int((y1 + y2) / 2 // cell) * across + int((x1 + x2) / 2 // cell)
+            total = sum(scores) * (x2 - x1) * (y2 - y1)
+            # A neighbour can lean into the same cell. The larger, clearer figure is the person.
+            if number >= len(people) or total <= best.get(number, (0, ()))[0]:
+                continue
+            x, y, left, top, scale = places[number]
+            best[number] = (total, tuple(
+                (((px - x) / scale + left) / width, ((py - y) / scale + top) / height)
+                if score >= self._point else None
+                for (px, py), score in zip(points, scores, strict=True)
+            ))
+        return [Figure(people[number].edges, points) for number, (_, points) in best.items()]
 
 
 class WalkingPose:

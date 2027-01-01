@@ -43,7 +43,9 @@ def check_tokens(names: tuple[str, ...], environment=os.environ) -> Check:
 def check_port(port: int) -> Check:
     with socket.socket() as probe:
         try:
-            probe.bind(("127.0.0.1", port))
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            probe.bind(("0.0.0.0", port))
         except OSError:
             return Check(f"Port {port}", False, "already in use",
                          "Close the other program or choose another --port.")

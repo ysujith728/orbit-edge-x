@@ -11,7 +11,7 @@ from threading import Condition, Event, Thread
 from typing import Any
 from urllib.parse import urlsplit
 
-from .video_source import Frame
+from .video_source import Frame, steady_ms
 
 SCHEMES = {"http", "https", "rtsp"}
 OPEN_TIMEOUT_MS = 5_000
@@ -135,7 +135,7 @@ class NewestFrameSource:
             if self._latest is not None:
                 self._skipped += 1
             self._latest = Frame(
-                pixels, self.camera_id, self._sequence, time.time_ns() // 1_000_000
+                pixels, self.camera_id, self._sequence, steady_ms()
             )
             self._arrivals.append(self._clock())
             self._status = "live"
@@ -148,7 +148,10 @@ class NewestFrameSource:
                 lambda: self._latest is not None or self._status == "closed", timeout_s
             )
             frame, self._latest = self._latest, None
-            return frame
+            ended = frame is None and self._status == "closed"
+        if ended:
+            self._stop.wait(timeout_s)  # A finished clip must not keep its reader busy.
+        return frame
 
     def stats(self) -> StreamStats:
         with self._ready:

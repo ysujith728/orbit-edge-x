@@ -5,6 +5,7 @@ import queue
 import time
 from collections import deque
 from collections.abc import Mapping
+from http.client import HTTPException
 from pathlib import Path
 from threading import Event, Lock, Thread
 from typing import Any
@@ -20,18 +21,20 @@ from orbit_edge.clips.ghost import GhostMaker, PoseEstimator
 from orbit_edge.clips.http import ClipRoutes
 from orbit_edge.handover.models import TrackEvent
 from orbit_edge.pacing import Pace, PaceConfig, Pacer
-from orbit_edge.reliability.outbox import DurableOutbox, OutboxConfig
+from orbit_edge.reliability.outbox import DurableOutbox, OutboxConfig, RefusedForever
 from orbit_edge.search import SightingIndex
 from orbit_edge.search.colour import dominant_colour
 from orbit_edge.search.http import create_search_server
 from src.edge_ai.detector import Detector
 from src.edge_ai.inference import InferenceRunner
+from src.edge_ai.video_source import steady_ms
 from src.resource_management.runtime import WorkloadMetrics, periodic_samples
 
 from .turns import Turns
 
 HTTP_TIMEOUT_S = 3
 WAKE_POLL_S = 0.5
+REPORT_S = 1.5  # The Head doubts a laptop after 2 s, so report a little faster.
 # The Head may be away for longer than the default five attempts allow, so
 # events are only attempted while it answers and are kept until the size limit.
 OUTBOX = OutboxConfig(max_attempts=1_000_000, max_delay_ms=2_000)
@@ -55,7 +58,11 @@ class HeadClock:
         self.offset_ms = min(self._samples)[1]
 
     def now_ms(self) -> int:
-        return int(time.time() * 1000 + self.offset_ms)
+        return int(steady_ms() + self.offset_ms)
+
+    def forget(self) -> None:
+        """Measure again, for example after the Head's clock was corrected."""
+        self._samples.clear()
 
 
 class EdgeWorker:
@@ -88,7 +95,11 @@ class EdgeWorker:
         self.clock = HeadClock()
         self.head_reachable = False
         self.dropped_before_outbox = 0
+        self.events_refused = 0
         self.camera_errors: dict[str, str] = {}
+        self.head_error: str | None = None
+        # Track numbers restart with the program. This keeps old and new people apart.
+        self._run = uuid4().hex[:6]
         self._join_token = join_token
         self._node_token = node_token
         self._detector = detector
@@ -145,9 +156,12 @@ class EdgeWorker:
                 **headers,
             },
         )
-        sent, start = time.time() * 1000, time.perf_counter()
-        with urlopen(request, timeout=HTTP_TIMEOUT_S) as response:
-            reply = json.load(response)
+        sent, start = steady_ms(), time.perf_counter()
+        try:
+            with urlopen(request, timeout=HTTP_TIMEOUT_S) as response:
+                reply = json.load(response)
+        except HTTPException as error:
+            raise ConnectionError("the Head's reply was cut off") from error
         elapsed = (time.perf_counter() - start) * 1000
         if "head_time_ms" in reply:
             self._rtt_ms = elapsed
@@ -175,8 +189,10 @@ class EdgeWorker:
         except HTTPError as error:
             if error.code == 401:
                 raise EnrollmentRefused("the Head refused this join token") from error
+            self.head_error = f"{error.code}: {error.read(300).decode(errors='replace')}"
             raise
         self._session = reply["session_id"]
+        self.head_error = None
 
     # Threads ----------------------------------------------------------------
 
@@ -187,7 +203,8 @@ class EdgeWorker:
 
     def _report(self) -> None:
         samples = periodic_samples(
-            self.node_id, workload=self._workload, wait=lambda s: self._stop.wait(s)
+            self.node_id, workload=self._workload, period_s=REPORT_S,
+            wait=lambda s: self._stop.wait(s),
         )
         for sample in samples:
             if self._stop.is_set():
@@ -205,6 +222,7 @@ class EdgeWorker:
             except HTTPError as error:
                 if error.code in {401, 409}:
                     self._session = None
+                    self.clock.forget()
                 self._go_offline()
             except (OSError, ValueError):
                 self._go_offline()
@@ -285,26 +303,42 @@ class EdgeWorker:
                 continue  # The health report decides whether the Head is away.
 
     def _send_event(self, payload: dict) -> dict:
-        if self._session is None:
-            raise ConnectionError("not registered")
-        return self._post(
-            "/v1/tracks", payload, self._node_token, **{"X-Session-Id": self._session}
-        )
+        session = self._session
+        if session is None or not self._online.is_set():
+            raise ConnectionError("the Head is away")
+        try:
+            return self._post(
+                "/v1/tracks", payload, self._node_token, **{"X-Session-Id": session}
+            )
+        except HTTPError as error:
+            if error.code == 400:
+                raise RefusedForever("the Head will not accept this record") from error
+            raise
+        except OSError:
+            self._go_offline()  # Stop here instead of waiting for every queued record in turn.
+            raise
 
     def _deliver(self) -> None:
         with DurableOutbox(self._outbox_path, OUTBOX) as outbox:
             while not self._stop.is_set():
                 try:
-                    outbox.enqueue(self._events.get(timeout=0.1))
+                    self._keep(outbox, self._events.get(timeout=0.1))
                     while True:
-                        outbox.enqueue(self._events.get_nowait())
+                        self._keep(outbox, self._events.get_nowait())
                 except queue.Empty:
                     pass
                 if self._online.is_set():
                     summary = outbox.flush(self._send_event, limit=20)
-                    if summary.attempted and not summary.acknowledged + summary.duplicates:
+                    self.events_refused += summary.refused
+                    if summary.attempted and not (
+                        summary.acknowledged + summary.duplicates + summary.refused
+                    ):
                         self._go_offline()
                 self._outbox_pending = outbox.stats().pending_count
+
+    def _keep(self, outbox: DurableOutbox, event: TrackEvent) -> None:
+        if outbox.enqueue(event).status == "rejected":
+            self.dropped_before_outbox += 1
 
     def _watch(self, camera_id: str, source: Any) -> None:
         runner = InferenceRunner(
@@ -365,11 +399,12 @@ class EdgeWorker:
             box = (x1 * frame.width, y1 * frame.height, x2 * frame.width, y2 * frame.height)
             stamped = event.model_copy(update={
                 "event_id": uuid4(),
+                "local_track_id": f"{self._run}-{event.local_track_id}",
                 "timestamp_ms": max(0, int(event.timestamp_ms + self.clock.offset_ms)),
             })
             colour = dominant_colour(frame.pixels, box, event.label)
             self.index.record(stamped, colour)
-            boxes.append(Box(event.local_track_id, event.label, colour, event.bbox))
+            boxes.append(Box(stamped.local_track_id, event.label, colour, event.bbox))
             try:
                 self._events.put_nowait(stamped)
             except queue.Full:
@@ -389,7 +424,9 @@ class EdgeWorker:
             "node_id": self.node_id,
             "head_reachable": self.head_reachable,
             "events_waiting": self._outbox_pending,
+            "head_error": self.head_error,
             "events_dropped": self.dropped_before_outbox,
+            "events_refused": self.events_refused,
             "inference_ms": self._inference_ms,
             "rtt_ms": self._rtt_ms,
             "clock_offset_ms": round(self.clock.offset_ms, 1),
@@ -411,6 +448,10 @@ class EdgeWorker:
             source.close()
         for thread in self._threads:
             thread.join(timeout=5)
+        if not self._events.empty():
+            with DurableOutbox(self._outbox_path, OUTBOX) as outbox:
+                while not self._events.empty():
+                    self._keep(outbox, self._events.get_nowait())
         self.index.close()
         if self.clips:
             self.clips.clear()

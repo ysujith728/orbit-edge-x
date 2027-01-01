@@ -73,6 +73,7 @@ class LiveView(SchedulingView):
         self._totals = {"records": 0, "duplicates": 0, "replayed": 0, "text_bytes": 0,
                         "video_bytes": 0}
         self._video_seen: dict[str, int] = {}
+        self._analysed: dict[str, tuple[int, int]] = {}  # Camera to latest counter and total.
         self._inputs: set[bool] = set()
         self._event_ids: OrderedDict[str, None] = OrderedDict()
         self.arrival_counts = dict.fromkeys(ArrivalStatus, 0)
@@ -91,6 +92,11 @@ class LiveView(SchedulingView):
                 self._own(update.node_id, stream.camera_id)
             for stream in update.streams:
                 self._streams[stream.camera_id] = (update.node_id, now_ms, stream)
+                if stream.analysed is not None:
+                    last, total = self._analysed.get(stream.camera_id, (0, 0))
+                    # A restarted laptop counts from zero again.
+                    grown = stream.analysed - (last if stream.analysed >= last else 0)
+                    self._analysed[stream.camera_id] = (stream.analysed, total + grown)
             self._outbox[update.node_id] = update.outbox_pending
             if update.video_bytes is not None:
                 before = self._video_seen.get(update.node_id, 0)
@@ -187,6 +193,9 @@ class LiveView(SchedulingView):
         if arrival.status is ArrivalStatus.PENDING:
             return
         self.arrival_counts[arrival.status] += 1
+        earlier = self._alerts.get(str(arrival.arrival_id), {})
+        if arrival.status is ArrivalStatus.ARRIVED_LATE and earlier.get("status") == "missing":
+            self.arrival_counts[ArrivalStatus.MISSING] -= 1  # One person has one outcome.
         served = self._wake_served.pop(str(arrival.arrival_id), None)
         if served is not None and arrival.status is ArrivalStatus.ARRIVED:
             self._wake_leads.append(max(0, arrival.resolved_at_ms - served))
@@ -198,7 +207,6 @@ class LiveView(SchedulingView):
         hidden = self._site.hidden_area(source, target)
         if arrival.status is ArrivalStatus.MISSING and hidden:
             advice = f"Please check: {hidden}."
-        earlier = self._alerts.get(str(arrival.arrival_id), {})
         alert = {
             "id": str(arrival.arrival_id),
             "status": arrival.status.value,
@@ -352,7 +360,6 @@ class LiveView(SchedulingView):
     def report(self, now_ms: int) -> dict:
         with self._lock:
             self._refresh(now_ms)
-            analysed = [row["analysed"] for row in self._cameras_health]
             return {
                 "schema_version": 1,
                 "site": self._site.name,
@@ -361,7 +368,7 @@ class LiveView(SchedulingView):
                 "synthetic": None if not self._inputs else True in self._inputs,
                 "head": machine(),
                 "totals": self._totals
-                | {"pictures_analysed": sum(value or 0 for value in analysed)},
+                | {"pictures_analysed": sum(total for _, total in self._analysed.values())},
                 "delay_ms": spread(self._delays),
                 "wake_lead_ms": spread(self._wake_leads),
                 "arrivals": {

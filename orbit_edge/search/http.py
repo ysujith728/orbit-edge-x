@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 
@@ -15,6 +16,12 @@ from .models import SearchQuery, Sighting
 
 MAX_REQUEST = 4_096
 MAX_REPLY = 262_144
+
+
+class OwnPortServer(ThreadingHTTPServer):
+    """Windows would otherwise let two programs listen on one port without an error."""
+
+    allow_reuse_address = os.name != "nt"
 
 
 def create_search_server(
@@ -73,7 +80,7 @@ def create_search_server(
         def log_message(self, format, *args) -> None:
             pass
 
-    return ThreadingHTTPServer((host, port), Handler)
+    return OwnPortServer((host, port), Handler)
 
 
 def http_fetch(token: str, timeout_s: float = 2.0):

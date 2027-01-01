@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import json
 import socket
-from threading import Lock
+from threading import Condition, Lock
 import time
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
@@ -111,6 +111,8 @@ class PeerServerState:
         self.artificial_delay_s = artificial_delay_s
 
         self._lock = Lock()
+        self._finished = Condition(self._lock)
+        self._running: dict[tuple[str, int, int], str] = {}
         self._current_epoch = initial_epoch
         self._events: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
         self._tasks: OrderedDict[tuple[str, int, int], tuple[str, TaskResult]] = OrderedDict()
@@ -160,6 +162,15 @@ class PeerServerState:
                 raise ConflictError(
                     f"stale assignment_epoch {task.assignment_epoch} < {self._current_epoch}"
                 )
+            # A retry of a task that is still running waits for that one result.
+            while key in self._running:
+                if self._running[key] != fingerprint:
+                    raise ConflictError(f"task key {key} reused with different request content")
+                self._finished.wait()
+            if task.assignment_epoch < self._current_epoch:
+                raise ConflictError(
+                    f"stale assignment_epoch {task.assignment_epoch} < {self._current_epoch}"
+                )
             existing = self._tasks.get(key)
             if existing is not None:
                 existing_fp, cached_result = existing
@@ -184,7 +195,16 @@ class PeerServerState:
                 return 200, expired
 
             executor = self.executors.get(task.capability)
+            self._running[key] = fingerprint
 
+        try:
+            return 200, self._run_task(task, key, fingerprint, executor, decoded)
+        finally:
+            with self._lock:
+                del self._running[key]
+                self._finished.notify_all()
+
+    def _run_task(self, task, key, fingerprint, executor, decoded) -> TaskResult:
         if self.artificial_delay_s > 0:
             time.sleep(self.artificial_delay_s)
 
@@ -221,9 +241,11 @@ class PeerServerState:
             )
 
         with self._lock:
+            if task.assignment_epoch < self._current_epoch:
+                raise ConflictError("ownership changed while the task was running")
             self._current_epoch = max(self._current_epoch, task.assignment_epoch)
             self._store_task_result(key, fingerprint, result)
-        return 200, result
+        return result
 
     def _store_task_result(
         self, key: tuple[str, int, int], fingerprint: str, result: TaskResult

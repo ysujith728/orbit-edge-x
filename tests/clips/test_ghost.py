@@ -165,3 +165,44 @@ def test_generated_walkers_have_every_point_inside_the_picture():
     (figure,) = WalkingPose().estimate(Picture(NOW, b"", (LEFT, BAG)))
     assert len(figure.points) == POINTS
     assert all(0 <= x <= 1 and 0 <= y <= 1 for x, y in figure.points)
+
+
+def test_each_small_person_is_enlarged_and_their_points_return_to_the_right_place():
+    import numpy as np
+
+    cv2 = pytest.importorskip("cv2")
+    from types import SimpleNamespace
+
+    from orbit_edge.clips.ghost import YoloPose
+
+    small = [Box(str(n), "person", None, (0.1 + n * 0.2, 0.4, 0.14 + n * 0.2, 0.55)) for n in range(4)]
+    scene = np.zeros((480, 640, 3), dtype="uint8")
+    for box in small:
+        x1, y1, x2, y2 = (int(e * s) for e, s in zip(box.edges, (640, 480, 640, 480), strict=True))
+        scene[y1:y2, x1:x2] = 255
+
+    class FindsWhiteBlocks:
+        """Stands in for the model: every white block is a person with all points at its centre."""
+
+        def predict(self, sheet, **options):
+            mask = (sheet.min(axis=2) > 200).astype("uint8")
+            _, _, stats, centres = cv2.connectedComponentsWithStats(mask)
+            rows = [(s, c) for s, c in zip(stats[1:], centres[1:], strict=True) if s[4] > 100]
+            self.heights = [int(s[3]) for s, _ in rows]
+            assert options["imgsz"] % 32 == 0
+            return [SimpleNamespace(
+                boxes=SimpleNamespace(xyxy=np.array([[s[0], s[1], s[0] + s[2], s[1] + s[3]]
+                                                     for s, _ in rows], dtype=float)),
+                keypoints=SimpleNamespace(xy=np.array([[c] * POINTS for _, c in rows]),
+                                          conf=np.full((len(rows), POINTS), 0.9)))]
+
+    pose = YoloPose.__new__(YoloPose)
+    pose._model, pose._confidence, pose._point = FindsWhiteBlocks(), 0.35, 0.4
+    jpeg = cv2.imencode(".jpg", scene)[1].tobytes()
+    figures = pose.estimate(Picture(NOW, jpeg, (*small, BAG)))
+    assert len(figures) == 4 and min(pose._model.heights) > 100
+    for box, figure in zip(small, sorted(figures, key=lambda f: f.edges), strict=True):
+        x, y = figure.points[0]
+        assert x == pytest.approx((box.edges[0] + box.edges[2]) / 2, abs=0.01)
+        assert y == pytest.approx((box.edges[1] + box.edges[3]) / 2, abs=0.01)
+    assert pose.estimate(Picture(NOW, jpeg, (BAG,))) == []

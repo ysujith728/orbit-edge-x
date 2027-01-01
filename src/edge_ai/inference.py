@@ -145,6 +145,8 @@ class InferenceRunner:
             raw_detections = self.detector.detect(frame)
             detections = tuple(
                 Detection.model_validate(item.model_dump()) for item in raw_detections
+                # One empty box must not discard everyone else in the picture.
+                if item.bbox_xyxy[0] < item.bbox_xyxy[2] and item.bbox_xyxy[1] < item.bbox_xyxy[3]
             )
             event = DetectionEvent(
                 event_id=uuid4(),

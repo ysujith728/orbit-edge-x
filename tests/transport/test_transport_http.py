@@ -270,3 +270,26 @@ def test_standalone_fault_injection_without_peer():
     no_peer = HttpTransportClient("http://127.0.0.1:1", FIXTURE_TOKEN, timeout_s=0.1, max_retries=0)
     with pytest.raises((TransportUnavailableError, TransportTimeoutError)):
         no_peer.send_event(starter_detection_event())
+
+
+def test_a_retry_of_a_running_task_waits_for_the_single_result():
+    import time
+
+    runs = []
+
+    def slow(task):
+        runs.append(task.task_id)
+        time.sleep(0.4)
+        return {"ok": True}
+
+    task = peer_task_fixture()
+    state = PeerServerState(token=FIXTURE_TOKEN, executors={task.capability: slow})
+    answers = []
+    threads = [Thread(target=lambda: answers.append(state.execute_task(task.model_dump(mode="json"))))
+               for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    assert len(runs) == 1 and len(answers) == 3
+    assert {result.status for _, result in answers} == {TaskStatus.SUCCEEDED}

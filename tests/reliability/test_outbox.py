@@ -17,6 +17,7 @@ from orbit_edge.reliability.outbox import (
     OutboxConfig,
     OutboxEventKind,
     OutboxStatus,
+    RefusedForever,
 )
 from orbit_edge.reliability.outbox.fixtures import (
     ReceiverFixture,
@@ -405,3 +406,51 @@ def test_c08_t03_standalone_cli_runs_without_peers() -> None:
     assert result["dead_letter_ids"] == [_uuid(3)]
     assert result["final_stats"]["duplicate_suppressed_count"] == 1
     assert result["final_stats"]["invalid_ack_count"] == 1
+
+
+def test_a_record_the_receiver_will_never_accept_is_removed_and_counted(tmp_path: Path) -> None:
+    clock = FakeClock()
+    with DurableOutbox(tmp_path / "outbox.sqlite3", clock_ms=clock) as outbox:
+        for number in (1, 2):
+            outbox.enqueue(make_track_fixture(event_id=_uuid(number)))
+
+        def sender(payload: dict[str, Any]) -> dict[str, Any]:
+            if payload["event_id"] == _uuid(1):
+                raise RefusedForever("wrong owner")
+            return {"event_id": payload["event_id"], "accepted": True, "duplicate": False}
+
+        summary = outbox.flush(sender)
+        assert (summary.refused, summary.acknowledged, summary.retried) == (1, 1, 0)
+        assert outbox.stats().total_entries == 0 and outbox.stats().refused_count == 1
+
+
+def test_dead_letters_make_room_but_waiting_records_never_do(tmp_path: Path) -> None:
+    clock = FakeClock()
+    config = OutboxConfig(max_entries=2, max_attempts=1)
+    with DurableOutbox(tmp_path / "outbox.sqlite3", config, clock_ms=clock) as outbox:
+        outbox.enqueue(make_track_fixture(event_id=_uuid(1)))
+
+        def broken(_payload: dict[str, Any]) -> None:
+            raise ConnectionError("down")
+
+        outbox.flush(broken)
+        assert outbox.stats().dead_letter_count == 1
+        for number in (2, 3):
+            assert outbox.enqueue(make_track_fixture(event_id=_uuid(number))).status == "enqueued"
+        assert outbox.enqueue(make_track_fixture(event_id=_uuid(4))).status == "rejected"
+        assert outbox.stats().pending_count == 2
+
+
+def test_backoff_starts_after_a_slow_send_finishes(tmp_path: Path) -> None:
+    clock = FakeClock()
+    config = OutboxConfig(base_delay_ms=500, jitter_ratio=0)
+    with DurableOutbox(tmp_path / "outbox.sqlite3", config, clock_ms=clock) as outbox:
+        outbox.enqueue(make_track_fixture(event_id=_uuid(1)))
+
+        def slow(_payload: dict[str, Any]) -> None:
+            clock.advance(3_000)
+            raise TimeoutError
+
+        outbox.flush(slow)
+        entry = outbox.get_entry(_uuid(1))
+        assert entry is not None and entry.next_attempt_at_ms > clock()

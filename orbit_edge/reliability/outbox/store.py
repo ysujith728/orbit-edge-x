@@ -24,6 +24,7 @@ from .models import (
     Sender,
     parse_event_ack,
     validate_event_payload,
+    RefusedForever,
 )
 
 _META_KEYS = (
@@ -33,6 +34,7 @@ _META_KEYS = (
     "invalid_ack_count",
     "retry_count",
     "timeout_count",
+    "refused_count",
 )
 
 _SCHEMA_SQL = """
@@ -184,13 +186,10 @@ class DurableOutbox:
                 self._conn.execute("COMMIT")
                 return EnqueueResult(status="duplicate", event_id=event_id)
 
-            usage = self._conn.execute(
-                "SELECT COUNT(*) AS cnt, COALESCE(SUM(payload_bytes), 0) AS bytes FROM outbox"
-            ).fetchone()
-            if (
-                usage["cnt"] + 1 > self.config.max_entries
-                or usage["bytes"] + payload_bytes > self.config.max_bytes
-            ):
+            usage = self._usage()
+            while self._is_full(usage, payload_bytes) and self._forget_oldest_dead_letter():
+                usage = self._usage()
+            if self._is_full(usage, payload_bytes):
                 self._inc_meta("dropped_count")
                 self._conn.execute("COMMIT")
                 return EnqueueResult(
@@ -224,6 +223,26 @@ class DurableOutbox:
         except Exception:
             self._conn.execute("ROLLBACK")
             raise
+
+    def _usage(self) -> sqlite3.Row:
+        return self._conn.execute(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(payload_bytes), 0) AS bytes FROM outbox"
+        ).fetchone()
+
+    def _is_full(self, usage: sqlite3.Row, extra_bytes: int) -> bool:
+        return (
+            usage["cnt"] + 1 > self.config.max_entries
+            or usage["bytes"] + extra_bytes > self.config.max_bytes
+        )
+
+    def _forget_oldest_dead_letter(self) -> bool:
+        """Records that failed for good must not block new ones."""
+        removed = self._conn.execute(
+            "DELETE FROM outbox WHERE event_id = (SELECT event_id FROM outbox "
+            "WHERE status = ? ORDER BY updated_at_ms ASC LIMIT 1)",
+            (OutboxStatus.DEAD_LETTER.value,),
+        ).rowcount
+        return removed > 0
 
     def _schedule_retry_or_dead_letter(
         self,
@@ -385,6 +404,7 @@ class DurableOutbox:
         timed_out = reclaimed_retried + reclaimed_dead
         dead_lettered = reclaimed_dead
         invalid_acks = 0
+        refused = 0
         errors: list[str] = []
 
         rows = self._conn.execute(
@@ -433,11 +453,24 @@ class DurableOutbox:
 
             attempted += 1
             payload = json.loads(row["payload_json"])
-            finish_now = self._clock_ms()
 
             try:
                 raw_ack = sender(payload)
+                finish_now = self._clock_ms()
+            except RefusedForever as exc:
+                errors.append(f"{event_id}: {exc}")
+                refused += 1
+                self._conn.execute("BEGIN IMMEDIATE")
+                try:
+                    self._conn.execute("DELETE FROM outbox WHERE event_id = ?", (event_id,))
+                    self._inc_meta("refused_count")
+                    self._conn.execute("COMMIT")
+                except Exception:
+                    self._conn.execute("ROLLBACK")
+                    raise
+                continue
             except TimeoutError as exc:
+                finish_now = self._clock_ms()
                 err_msg = str(exc) or "sender timeout"
                 errors.append(f"{event_id}: {err_msg}")
                 timed_out += 1
@@ -460,6 +493,7 @@ class DurableOutbox:
                     retried += 1
                 continue
             except Exception as exc:
+                finish_now = self._clock_ms()
                 err_msg = str(exc) or type(exc).__name__
                 errors.append(f"{event_id}: {err_msg}")
                 self._conn.execute("BEGIN IMMEDIATE")
@@ -524,6 +558,7 @@ class DurableOutbox:
             dead_lettered=dead_lettered,
             invalid_acks=invalid_acks,
             errors=tuple(errors),
+            refused=refused,
         )
 
     def get_entry(self, event_id: str) -> OutboxEntry | None:
@@ -582,4 +617,5 @@ class DurableOutbox:
             invalid_ack_count=meta.get("invalid_ack_count", 0),
             retry_count=meta.get("retry_count", 0),
             timeout_count=meta.get("timeout_count", 0),
+            refused_count=meta.get("refused_count", 0),
         )

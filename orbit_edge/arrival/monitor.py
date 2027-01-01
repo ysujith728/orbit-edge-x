@@ -59,8 +59,13 @@ class ArrivalMonitor:
     def expect(self, hint: HandoverHint, event: TrackEvent) -> Arrival | None:
         """Start waiting for the object in ``event`` at the hinted camera."""
         key = str(hint.hint_id)
-        if key in self._open:
-            return None
+        if key in self._open or any(
+            item.source == event.track_key
+            and item.arrival.target_camera_id == hint.target_camera_id
+            and item.arrival.status is ArrivalStatus.PENDING
+            for item in self._open.values()
+        ):
+            return None  # Somebody lingering at the exit is still one person.
         if len(self._open) >= self._limit:
             self.rejected += 1
             return None
@@ -131,7 +136,11 @@ class ArrivalMonitor:
                 pair[1].arrival.deadline_ms,
             ),
         )
-        on_time = event.timestamp_ms <= item.arrival.deadline_ms
+        # An alert that was already raised is resolved as late, even if the record says on time.
+        on_time = (
+            event.timestamp_ms <= item.arrival.deadline_ms
+            and item.arrival.status is ArrivalStatus.PENDING
+        )
         status = ArrivalStatus.ARRIVED if on_time else ArrivalStatus.ARRIVED_LATE
         del self._open[key]
         return (self._close(item.arrival, status, event.timestamp_ms),)

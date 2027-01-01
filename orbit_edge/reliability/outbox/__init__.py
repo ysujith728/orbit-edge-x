@@ -18,6 +18,7 @@ from .models import (
     OutboxEventKind,
     OutboxStats,
     OutboxStatus,
+    RefusedForever,
     Sender,
     parse_event_ack,
     validate_event_payload,
@@ -25,6 +26,7 @@ from .models import (
 from .store import DurableOutbox
 
 __all__ = [
+    "RefusedForever",
     "AckResult",
     "DEFAULT_BASE_DELAY_MS",
     "DEFAULT_JITTER_RATIO",
