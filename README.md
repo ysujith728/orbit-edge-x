@@ -15,7 +15,7 @@ A college fest needs temporary cameras. Sending every video to one server is slo
 We place phones as cameras and let ordinary laptops share the work:
 
 1. **See.** Each laptop finds people and objects in its own phone's video.
-2. **Share little.** Only small text records leave the laptop, such as "person, camera 1, 10:42". The video stays.
+2. **Share little.** Only small text records leave the laptop all the time, such as "person, camera 1, 10:42". Video stays there and is sent only when someone opens a clip or a live view.
 3. **Predict.** If someone walks out of camera 1 towards camera 2, the system expects them there.
 4. **Notice.** If they never appear, it asks a person to check the area between the cameras.
 5. **Prepare.** Quiet cameras run slowly to save power, and the next one wakes up before the person arrives.

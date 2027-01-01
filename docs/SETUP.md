@@ -96,6 +96,10 @@ python -m orbit_edge.live worker --node laptop-b --head http://192.168.1.10:8765
 
 Open http://127.0.0.1:8765 on laptop A.
 
+**Video.** Each laptop keeps pictures with a detection in memory for 10 minutes, so a search can show them. Change this with `--clip-minutes 5`, or use `--clip-minutes 0` to keep none. Nothing is saved to disk and stopping the worker deletes everything. Tell the people being filmed that clips can be viewed on the dashboard.
+
+**Ghost View.** Live cameras open as moving figures first. This uses a second model, `yolo11n-pose.pt`, which downloads the first time a worker starts, so do that before you go offline. It runs only while somebody watches and takes turns with detection. Use `--pose-model none` to turn it off.
+
 No phone available? Use `--camera phone-1=webcam:0`, a clip with `--camera phone-1=clip.mp4`, or a picture sent as live video with `python -m orbit_edge.live fake-phone --image picture.jpg`.
 
 ## 7. Demonstrate it
@@ -126,6 +130,7 @@ This saves the measurements in the `runtime` folder. Copy the readable file into
 | Worker says the Head refused it | The join token differs between laptops |
 | `head_reachable` stays false | Check the address, and allow Python through the firewall on **private** networks (port 8765 on A) |
 | Search says a laptop is unavailable | Allow port 8766 on that laptop, and check `--advertise` |
+| Search finds a match but shows no picture | Open port 8766 on that laptop for **private** networks. Pictures go straight from it to laptop A's browser |
 | Camera shows waiting | Open the stream address in a browser. Check the phone has not gone to sleep |
 | Very slow pictures | Lower the resolution in the phone app, or add `--max-fps 3` |
 | No dashed line | The person must first be seen outside the exit zone and then walk into it |
