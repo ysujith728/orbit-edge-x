@@ -66,6 +66,7 @@ Vignesh uses the same consented input, resolution, model, pacing and warm-up for
 
 | Run and mode | B interface TX start/end (bytes) | Seconds | Analysed frames | Process CPU seconds A/B | p95 delay and sample count | Drops / background traffic |
 |---|---|---|---|---|---|---|
+| Containers on one computer, 2 January | [Experiment 13](08-prototype.md): central 711 KB/s, edge 38 KB/s | 60 | 277 and 272 | 262 / 0.5 and 4 / 267 | see Experiment 13 | Isolated network. Drops not recorded |
 | Pending physical pair | — | — | — | — | — | — |
 
 Use the same B interface, subtract start from end and divide by elapsed seconds. Reject reset counters. Isolate unrelated traffic, check clocks and record the median and range across windows. Report input and processed FPS separately. CPU seconds are a compute proxy. Joules require separate instrumentation.

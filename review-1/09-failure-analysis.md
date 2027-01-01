@@ -27,7 +27,8 @@
 | Head restarts during a wait | That person is no longer expected | Alerts and reviews are kept. Waits will be saved in INT-05 | Known limit |
 | Quiet camera is too slow | Someone is missed | Twice a second when quiet, full speed after one sighting or without the Head | Tested, synthetic |
 | Head stops for good | No coordination | Restart it by hand. Automatic election is CORE-12 | Planned |
-| Network is split | Records delayed | Outbox keeps up to 10,000 records | Tested by stopping the Head |
+| Network is split | Records delayed | Outbox keeps up to 10,000 records | **Tested with a real 30 s network cut between containers, 0 lost** |
+| NanoMQ broker restarts | Confirmed records can vanish | The live system uses HTTP, which the Head itself confirms | Tested: 2 of 1,500 lost over NanoMQ |
 | Outbox becomes full | New records may be lost | Size limit with a count of losses | Tested |
 | Laptop clocks differ | Wrong order and false alerts | Workers use the Head's time | Unit tested. Two-laptop run pending |
 | Unknown laptop tries to join | False data | Secret tokens. A laptop can only report its own cameras | Tested |

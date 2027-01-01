@@ -1,12 +1,10 @@
 # Task board
 
-**Updated 1 January 2027.** The baseline control room, pacing and alert reviews are merged. [PR #76](https://github.com/ysujith728/orbit-edge-x/pull/76) adds coverage checks, the traffic model and a paired walk scorer. See the [field guide](../review-1/field-guide.md) for evidence and limits.
+**Updated 2 January 2027.** All software for Review 1 is finished and merged. The remaining checks need real phones, a second laptop, people or the review room. They are collected in one issue, [#14](https://github.com/ysujith728/orbit-edge-x/issues/14), so that one session finishes Review 1.
 
-**Until Review 1:** Sujith finishes remaining fixes and integration. Bhavith, Vignesh and Harshith check, measure and present. See [who does what](../review-1/README.md#who-does-what-before-review-1).
+**Done on 1 and 2 January:** a review of the whole codebase with fixes, one-command acceptance checks (`python -m orbit_edge.live rehearse`), search with pictures, Ghost View, detector accuracy on labelled photographs, and network, failure and transport trials between isolated computers. Results are in the [prototype page](../review-1/08-prototype.md).
 
-**Done on 1 January:** a review of the whole codebase with fixes, one-command acceptance checks (`python -m orbit_edge.live rehearse`), detector accuracy on labelled photographs, search with pictures and Ghost View.
-
-**Next:** the physical run with two phones and two laptops by 4 January, guided by `python -m orbit_edge.live field-check`.
+**Next:** the physical session by 4 January, guided by `python -m orbit_edge.live field-check`.
 
 GitHub tracking: [all issues](https://github.com/ysujith728/orbit-edge-x/issues) · [milestones](https://github.com/ysujith728/orbit-edge-x/milestones). Individual implementation deadlines remain in this board and each issue; milestone dates track the shared delivery gate.
 
@@ -41,15 +39,17 @@ GitHub tracking: [all issues](https://github.com/ysujith728/orbit-edge-x/issues)
 
 ## M03 follow-up work
 
-| Owner | Peer | Target (IST) | Work and acceptance |
-|---|---|---|---|
-| Sujith | Vignesh | 2 Jan | [#73](https://github.com/ysujith728/orbit-edge-x/issues/73) coverage and payload UI. Automated checks passed. Check projector in room. |
-| Bhavith | Sujith | 4 Jan | [#79](https://github.com/ysujith728/orbit-edge-x/issues/79) YOLO pose model for Ghost View on real phones, on branch `feature/core-15-visual-search`. |
-| Bhavith | Vignesh | 4 Jan | [#3](https://github.com/ysujith728/orbit-edge-x/issues/3) YOLO on a consented phone clip, 30 pictures counted by hand, and [#43](https://github.com/ysujith728/orbit-edge-x/issues/43) independent ground truth for Sujith's arrival checks. |
-| Vignesh | Sujith | 4 Jan | [#74](https://github.com/ysujith728/orbit-edge-x/issues/74) paired interface bytes and compute cost. Report unavailable comparisons honestly. |
-| Harshith | Sujith | 4 Jan | [#75](https://github.com/ysujith728/orbit-edge-x/issues/75) failure timings, replay reconciliation and separate NanoMQ trial. |
+Everything left is in [#14](https://github.com/ysujith728/orbit-edge-x/issues/14). The other M03 issues were closed on 2 January with their software checks done, and their physical checks moved there.
 
-INT-01 uses the same physical session to collect checks for #3, #42, #43, #44, #58 and #59. Close each on its own evidence. Keep the integration open until those checks and I01-T01 through I01-T11 are verified. INT-03 through INT-06 remain subject to the [core index](../requirements/README.md).
+| Who | Target (IST) | Part of the session |
+|---|---|---|
+| Everyone | 4 Jan | `field-check` with two phones and two laptops, own hardware row |
+| Sujith and Bhavith | 4 Jan | 20 labelled walks |
+| Bhavith | 4 Jan | YOLO on a consented phone clip, 30 pictures labelled by hand, Ghost View on a phone |
+| Vignesh | 4 Jan | One pair of traffic windows between two laptops, projector check with Sujith |
+| Harshith | 4 Jan | Time the laptop and Head outages. Optional NanoMQ between two laptops |
+
+INT-03 through INT-06 remain subject to the [core index](../requirements/README.md).
 
 ## Daily update template
 

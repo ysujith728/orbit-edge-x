@@ -39,4 +39,4 @@ Compare 1,000 identical metadata events under direct HTTP versus NanoMQ-backed M
 - Measure delivery ratio, p95 round-trip/ack delay, receiver processing time, transferred bytes, and CPU/RAM footprint of the broker and edge nodes.
 - Capture broker outage and reconnect behavior, recording version, endpoint auth, and access settings.
 
-**Review 1 Deliverable Boundary:** Explain the LF Edge selection and architecture (Sections 4 & 5); show the single-computer NanoMQ result above. Two-laptop and broker-failure trials are still pending. Do not claim bare-metal EVE-OS deployment until tested on spare hardware.
+**Review 1 Deliverable Boundary:** Explain the LF Edge selection and architecture (Sections 4 & 5); show the single-computer NanoMQ result above. A broker restart between isolated containers lost 2 of 1,500 confirmed records, see [Experiment 12](../review-1/08-prototype.md). The two-laptop trial is still pending. Do not claim bare-metal EVE-OS deployment until tested on spare hardware.

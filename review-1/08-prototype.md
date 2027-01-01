@@ -149,6 +149,58 @@ Input: the public OpenCV sample `vtest.avi`, real pedestrians seen from above, p
 
 **Observation.** Ghost View first drew almost nobody in this video, because distant people were too small. Each tracked person is now enlarged before the model looks. Colour search is a helpful filter, not proof. Ask by object and time first.
 
+**Ghost View on labelled people.** Input: 100 COCO val2017 photographs with 388 labelled people. Dim light was simulated by darkening the photographs and adding noise.
+
+| Light | People at least a quarter of the picture height | Detected | Drawn as a figure |
+|---|---|---|---|
+| As photographed | 183 | 155 | 144 |
+| 35% | 183 | 150 | 139 |
+| 15% | 183 | 137 | 122 |
+
+Of 205 smaller people, 77 were detected and 67 drawn in normal light.
+
+## Experiment 11. Real network failures between five isolated computers
+
+Input: the same public pedestrian video, YOLO11n. Two phones, two laptops and the Head each ran in a Docker container with its own network interface, on **one real machine**. Date: 2 January 2027. Command: `python experiments/isolated_trials.py faults`.
+
+| Failure | Observed |
+|---|---|
+| Wrong join token | The laptop stopped by itself and never appeared |
+| Phone 2 cut off the network | Shown after 4.9 s. Its laptop stayed active |
+| Someone heading for phone 2 meanwhile | "Could not be checked", 0 false missing alerts |
+| Head cut off for 30 s | 237 pictures still analysed, about 1,700 records waited, 0 dropped, 0 repeated. Caught up 35 s after the network returned |
+| Laptop 2 killed | Shown after 5.4 s, live again 6.7 s after a restart |
+
+**Observation.** A busy scene needs about as long to catch up as the Head was away. The Head stayed in the same process here. Its restart is covered by Experiment 8.
+
+## Experiment 12. HTTP and NanoMQ between separate computers
+
+Input: identical generated records. Sender, receiver and broker were three containers on one real machine. 3 trials of 1,000 each, order alternated. Command: `python experiments/isolated_trials.py transport`.
+
+| Transport | Delivered | Median acknowledgement | 95th percentile |
+|---|---|---|---|
+| HTTP | 3,000 of 3,000 | 1.0 to 1.1 ms | 2.3 to 2.6 ms |
+| NanoMQ, QoS 1 | 3,000 of 3,000 | 0.3 to 0.7 ms | 0.5 to 1.4 ms |
+
+**Broker restarted during 1,500 records.** Sending paused for 1.0 s and then went on by itself, but **2 records never reached the receiver** although the broker had confirmed them. A first shorter trial lost 3.
+
+**Observation.** NanoMQ is faster, but its confirmation means "the broker has it", not "the Head has it". Our HTTP confirmation comes from the Head, and the laptop keeps the record until then. That is why the live system uses HTTP. Using NanoMQ live would need a persistent session and broker storage.
+
+## Experiment 13. What does analysing at the edge save on the network?
+
+Input: the same public pedestrian video as 10 pictures a second of Motion JPEG, YOLO11n at up to 5 a second. Laptop B has the camera. **Central:** B sends the video to A, and A analyses it. **Edge:** B analyses it and sends records to A. Bytes were read from B's network interface at both ends of a 60 s window. Three pairs, order alternated, after a warm-up. A and B were containers on **one real machine** (Intel Core i7-1355U, Windows 11, Docker 29.5.2). Date: 2 January 2027. Command: `python experiments/isolated_trials.py traffic`.
+
+| Middle value and range | Central | Edge |
+|---|---|---|
+| Sent by laptop B | 711 KB/s (702 to 713) | 38 KB/s (36 to 38) |
+| Pictures analysed in a window | 277 (274 to 278) | 272 (255 to 273) |
+| CPU seconds on A | 262 (261 to 273) | 4 (4 to 5) |
+| CPU seconds on B | 0.5 (0.4 to 1.4) | 267 (267 to 271) |
+| Median picture to Head delay, per window | 205 to 231 ms | 225 to 237 ms |
+| 95th percentile of that delay, per window | 0.5 to 2.2 s | 2.1 to 2.2 s |
+
+**Observation.** The edge design sent about 19 times less, 95% in this scene, for nearly the same pictures. It does not save computing. It moves it to the laptop with the camera. The saving is smaller than the payload comparison on Results suggests, because this counts every network byte, including connections and headers. A quieter scene or more efficient video such as H.264 would change the ratio. Both designs were similarly slow in the worst 5%, since everything shared one processor.
+
 ## Earlier measurements
 
 - **Resource monitoring, real laptop (Vignesh, i7-12700H).** CPU rose from 5.4% to 26.8% under 8 load processes, and the headroom score fell from 0.660 to 0.530. [Details](../docs/progress/module-1/vignesh.md).
