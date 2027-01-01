@@ -73,10 +73,11 @@ Your browser opens by itself. The story repeats every 16 seconds. Press Ctrl+C t
 | Part | Status on 30 December 2026 |
 |---|---|
 | Joining, health checks, resource measurement, scheduling, tracking, arrival prediction | Working and tested |
-| Missing arrival alert, search, what-if rehearsal, control room, alert reviews | Working and tested with generated pictures |
+| Missing arrival alert, what-if rehearsal, control room, alert reviews | Working and tested with generated pictures. All 11 acceptance checks pass on one computer |
+| Search with pictures, clips, live video and Ghost View | Working. Tested with generated pictures and one public video of real pedestrians |
 | Pacing and wake requests | 1.9 s median request lead on generated arrivals. About 70% less CPU time in a quiet-scene pilot with real YOLO |
 | CPU forecasting | Higher error than assuming no change on two traces. [Follow-up](https://github.com/ysujith728/orbit-edge-x/issues/69) |
-| Real object detection (YOLO11n) | Tested on still pictures sent as live video |
+| Real object detection (YOLO11n) | On 150 labelled photographs: 94% of boxes right and 83% of people found when they fill a quarter of the picture height |
 | Recovery after the coordinator stops | Tested for 35 seconds on one computer, nothing lost |
 | Physical phones, and this full system on two laptops | **To be done by 4 January** |
 | Moving a camera to another laptop, matching people across cameras, choosing a new Head | Planned after Review 1 |

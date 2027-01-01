@@ -4,7 +4,9 @@
 
 **Until Review 1:** Sujith finishes remaining fixes and integration. Bhavith, Vignesh and Harshith check, measure and present. See [who does what](../review-1/README.md#who-does-what-before-review-1).
 
-**Next:** the physical run with two phones and two laptops by 4 January.
+**Done on 1 January:** a review of the whole codebase with fixes, one-command acceptance checks (`python -m orbit_edge.live rehearse`), detector accuracy on labelled photographs, search with pictures and Ghost View.
+
+**Next:** the physical run with two phones and two laptops by 4 January, guided by `python -m orbit_edge.live field-check`.
 
 GitHub tracking: [all issues](https://github.com/ysujith728/orbit-edge-x/issues) · [milestones](https://github.com/ysujith728/orbit-edge-x/milestones). Individual implementation deadlines remain in this board and each issue; milestone dates track the shared delivery gate.
 

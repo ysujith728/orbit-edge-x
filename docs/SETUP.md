@@ -117,6 +117,16 @@ On a projector, press the **Projector size** button.
 
 ## 8. Save the results
 
+For the acceptance run, start this on laptop A while the Head is running. It says what to do, checks each step by itself and saves `runtime/field-check/acceptance.md`:
+
+```sh
+python -m orbit_edge.live field-check
+```
+
+Practise first on one computer with `python -m orbit_edge.live rehearse`. It takes about 40 seconds.
+
+For the measurements alone:
+
 ```sh
 python -m orbit_edge.live report
 ```
@@ -128,6 +138,7 @@ This saves the measurements in the `runtime` folder. Copy the readable file into
 | What you see | Try this |
 |---|---|
 | Worker says the Head refused it | The join token differs between laptops |
+| `head_error` starts with 409 | That camera or laptop name still belongs to another laptop or token. Use the same names and node token as before, or restart the Head |
 | `head_reachable` stays false | Check the address, and allow Python through the firewall on **private** networks (port 8765 on A) |
 | Search says a laptop is unavailable | Allow port 8766 on that laptop, and check `--advertise` |
 | Search finds a match but shows no picture | Open port 8766 on that laptop for **private** networks. Pictures go straight from it to laptop A's browser |

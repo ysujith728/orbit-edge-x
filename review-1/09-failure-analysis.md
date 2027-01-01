@@ -7,10 +7,10 @@
 | Someone turns back before camera 2 | Unnecessary alert | Alert says "please check". A similar person seen again at camera 1 is mentioned | Tested, synthetic |
 | Someone walks slowly or stops to talk | Early alert | Waiting time is set per route, plus 2 s. A later sighting changes it to "Late arrival" | Tested, synthetic |
 | Another person arrives instead, in a crowd | **A real problem is missed** | Use few walkers for now. CORE-10 will compare appearance | Known limit |
-| Detector misses the person in poor light | False alert or no alert | Good lighting and camera height. Accuracy to be measured | Pending |
+| Detector misses the person | False alert or no alert | Keep walkers at least a quarter of the picture height, in good light | Measured on 150 labelled photographs: 83% found at that size. Poor light pending |
 | Two people leave and one arrives | One could be forgotten | Each arrival completes only one expected person | Tested, synthetic |
 | Operator ignores alerts | Help is late | Unanswered alerts stay on top, with a sound if wanted. Reviews measure false alarms | Tested, synthetic |
-| People object to being filmed | Loss of trust | Consent, no face recognition, no video stored | Design rule |
+| People object to being filmed | Loss of trust | Consent, no face recognition. Pictures stay in the laptop's memory for 10 minutes at most, and Ghost View shows movement without a picture | Design rule |
 
 ## (ii) Failures in the edge system
 
@@ -19,6 +19,8 @@
 | Phone loses Wi-Fi or its battery dies | One camera lost | Reconnects by itself. Waiting arrivals become "could not be checked", never "missing" | Tested, local streams |
 | Configured camera never joins | A silent blind spot could look healthy | Retain configured camera in coverage denominator. Show the worker to check or flag missing registration | CORE-09 fixtures |
 | Browser loses event updates | Operator could trust an old all-clear | Mark last known state, pause coverage and await a fresh snapshot | CORE-09 reconnect tests |
+| Laptop program restarts | Its next visitor could look like an old one and raise a false alert | Every start gives its tracks new names | Found in review and fixed, tested |
+| Someone waits at the exit | One person could be expected several times | One open expectation per person and route | Found in review and fixed, tested |
 | Laptop stops | Its cameras are not analysed | Marked offline after 6 s, lines turn red, excluded from scheduling | Tested |
 | Laptop overloaded | Delay grows | Analyse only the newest picture, move new work using the forecast | Tested, synthetic |
 | Head stops | Alerts and map pause | Laptops keep analysing and save records for later | **Tested for 35 s, 0 lost** |
