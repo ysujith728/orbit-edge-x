@@ -65,7 +65,7 @@ export function liveSource(baseUrl: string): DashboardSource {
   }
   /** Ask the laptop itself. Its address came from the Head and the link is already signed. */
   async function fromLaptop(url: string, node: string): Promise<Response> {
-    const reply = await fetch(url, { credentials: 'omit', cache: 'no-store' })
+    const reply = await fetch(url, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(5_000) })
       .catch(() => { throw new Error(`No video from ${node}. Check that it is on this network and video is turned on`); });
     if (reply.status === 404) throw new Error('No picture from this camera right now');
     if (reply.status === 501) throw new Error(`Ghost view is off on ${node}. It needs the pose model`);

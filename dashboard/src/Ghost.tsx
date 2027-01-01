@@ -36,8 +36,8 @@ export function parts(figure: GhostFigure, aspect: number) {
   return { limbs, torso, head, neck: head && left && right ? draw([head, { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 }]) : null };
 }
 
-/** "t000003" is exact but long. People on screen need only the number. */
-export const shortId = (id: string) => id.replace(/^\D*0*(?=\d)/, '');
+/** "a1b2c3-t000003" is exact but long. People on screen need only the number. */
+export const shortId = (id: string) => /(\d+)$/.exec(id)?.[1].replace(/^0+(?=\d)/, '') ?? id;
 
 export function Ghost({ frame, alt }: { frame: GhostFrame | null; alt: string }) {
   if (!frame) return <div className="frame ghost"><span className="frame-wait">Opening</span></div>;

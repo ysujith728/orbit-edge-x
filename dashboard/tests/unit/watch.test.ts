@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { headline } from '../../src/App';
 import { linePath } from '../../src/Charts';
+import { clock } from '../../src/format';
 import { parseDelta, parseHistory, parseReport, parseSnapshot } from '../../src/contracts';
 import { fixtureSnapshot, fixtureSource } from '../../src/fixture';
 import { cameraText, curve, places, plateAbove, routes } from '../../src/SiteMap';
@@ -68,6 +69,21 @@ describe('headline', () => {
     expect(headline({ ...base, alerts: [{ ...base.alerts[0], source_camera_id: null }] }, now).walk).toBeUndefined();
     expect(headline({ ...base, alerts: [] }, now).walk?.progress).toBeGreaterThan(0);
     expect(headline(calm(), now).walk).toBeUndefined();
+  });
+
+  it('does not say all clear while an arrival could not be checked', () => {
+    const base = calm();
+    const unsure = { ...fixtureSnapshot(2, now).alerts[0], status: 'unverifiable' as const };
+    expect(headline({ ...base, alerts: [unsure] }, now)).toMatchObject({ tone: 'warn', title: 'One arrival could not be checked. Look at Service lane.' });
+    const reviewed = { ...unsure, review: { verdict: 'unclear' as const, note: '', at_ms: now } };
+    expect(headline({ ...base, alerts: [reviewed] }, now).title).toBe('All clear.');
+  });
+
+  it('dates an alert that is not from today', () => {
+    expect(clock(now, now)).toMatch(/^\d\d:\d\d:\d\d$/);
+    expect(clock(now - 86_400_000, now)).toMatch(/^\d+ \w+, \d\d:/);
+    const base = fixtureSnapshot(2, now);
+    expect(headline({ ...base, alerts: [{ ...base.alerts[0], timestamp_ms: now - 86_400_000 }] }, now).detail).toContain('Raised');
   });
 
   it('puts the most important thing first', () => {

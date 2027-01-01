@@ -131,6 +131,56 @@ test('a search shows pictures from each laptop and opens the clip', async ({ pag
   await expect(clip).toHaveCount(0);
 });
 
+test('a new alert under the pointer never receives the verdict meant for the old one', async ({ page }) => {
+  const snapshot = fixtureSnapshot(2, Date.now());
+  let stream: WebSocketRoute | undefined;
+  const reviewed: string[] = [];
+  await page.route('**/v1/snapshot', (route) => route.fulfill({ json: snapshot, headers: cors }));
+  await page.route('**/v1/alerts/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Headers': 'Content-Type' } });
+    reviewed.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: {}, headers: cors });
+  });
+  await page.routeWebSocket('**/v1/events/live', (socket) => { stream = socket; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  const queue = page.getByLabel('Choose alert');
+  await expect(queue).toHaveValue('fixture-alert');
+  const arrive = (id: string, step: number) => stream!.send(JSON.stringify({
+    schema_version: 1, sequence: snapshot.sequence + step, timestamp_ms: Date.now(), kind: 'alert', alert: { ...snapshot.alerts[0], id, timestamp_ms: Date.now() },
+  }));
+  // Touch: nothing hovers first, so the fresh card ignores an immediate tap.
+  arrive('second', 1);
+  await expect(queue).toHaveValue('second');
+  await page.getByRole('button', { name: 'False alarm' }).dispatchEvent('click');
+  await page.waitForTimeout(200);
+  expect(reviewed).toEqual([]);
+  // Mouse: resting on the card keeps it in place.
+  await page.locator('.alert').hover();
+  arrive('third', 2);
+  await expect(queue.locator('option')).toHaveCount(3);
+  await expect(queue).toHaveValue('second');
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: 'False alarm' }).click();
+  await expect.poll(() => reviewed).toEqual(['/v1/alerts/second/review']);
+});
+
+test('camera cards never overlap on System with long names at projector size', async ({ page }) => {
+  const snapshot = fixtureSnapshot(2, Date.now());
+  snapshot.site!.cameras[1].name = 'Open air auditorium stage entrance';
+  await page.route('**/v1/snapshot', (route) => route.fulfill({ json: snapshot, headers: cors }));
+  await page.routeWebSocket('**/v1/events/live', () => undefined);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Live', exact: true }).click();
+  await open(page, 'System');
+  await page.getByRole('button', { name: 'Projector size' }).click();
+  for (const width of [1920, 1366, 1280]) {
+    await page.setViewportSize({ width, height: 768 });
+    const [first, second] = await page.locator('.camera-card').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().toJSON()));
+    expect(first.bottom, String(width)).toBeLessThanOrEqual(second.top);
+  }
+});
+
 test('live cameras open as ghosts and real video needs a second choice', async ({ page }) => {
   await page.goto('/');
   await open(page, 'Cameras');

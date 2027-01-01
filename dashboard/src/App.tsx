@@ -90,8 +90,9 @@ export function headline(snapshot: Snapshot, now: number, data = coverage(snapsh
   if (open.length) {
     const area = open[0].hidden_area;
     const title = area ? `Someone did not arrive. Check ${area}.` : 'Someone did not arrive. Please check.';
-    const detail = open.length === 1 ? 'Verify the location with a volunteer, then record the outcome.'
-      : `${open.length} open alerts in recent history. Showing the latest location.`;
+    const old = now - open[0].timestamp_ms > 30 * 60_000 ? ` Raised ${clock(open[0].timestamp_ms, now)}.` : '';
+    const detail = (open.length === 1 ? 'Verify the location with a volunteer, then record the outcome.'
+      : `${open.length} open alerts in recent history. Showing the latest location.`) + old;
     const place = (id: string | null) => id && (snapshot.site?.cameras.find((camera) => camera.camera_id === id)?.name ?? id);
     const from = place(open[0].source_camera_id);
     const to = place(open[0].target_camera_id);
@@ -102,12 +103,17 @@ export function headline(snapshot: Snapshot, now: number, data = coverage(snapsh
   if (!data.rows.length) return { tone: 'warn', title: 'No cameras registered.', detail: 'Connect a camera to a worker.' };
   if (gap || data.active < snapshot.nodes.length) return { tone: 'warn', title: 'Check site coverage.', detail: gap ? health : 'Check inactive workers on System.' };
   if (!data.total) return { tone: 'warn', title: 'No routes configured.', detail: 'Arrival checks need a route between two cameras.' };
+  const unchecked = snapshot.alerts.find((alert) => alert.status === 'unverifiable' && !alert.review);
   const due = routes(snapshot, now).filter((route) => route.state === 'expected' || route.state === 'late');
   if (due.length) return {
     tone: 'expected',
     title: due[0].state === 'late' ? `Waiting for arrival at ${due[0].to.name}.` : `Someone is on the way to ${due[0].to.name}.`,
     detail: due[0].state === 'late' ? 'The estimated arrival time has passed. The check is still in progress.' : health,
     walk: { from: due[0].from.name, to: due[0].to.name, progress: due[0].progress },
+  };
+  if (unchecked) return {
+    tone: 'warn', title: unchecked.hidden_area ? `One arrival could not be checked. Look at ${unchecked.hidden_area}.` : 'One arrival could not be checked.',
+    detail: 'The next camera was not working at the time. Record what you find.',
   };
   return { tone: 'good', title: 'All clear.', detail: health };
 }

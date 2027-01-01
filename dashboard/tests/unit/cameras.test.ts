@@ -57,7 +57,7 @@ group('ghost view', () => {
   });
 
   it('shortens a track number without losing it', () => {
-    expect(['t000003', 't000120', '7', 'walker'].map(shortId)).toEqual(['3', '120', '7', 'walker']);
+    expect(['t000003', 'a1b2c3-t000120', '9f0e1d-t000007', '7', 'walker'].map(shortId)).toEqual(['3', '120', '7', '7', 'walker']);
   });
 
   it('never bridges a hidden joint or invents a head', () => {

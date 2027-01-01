@@ -3,7 +3,7 @@ import { type CameraState, type Link, type Snapshot } from './contracts';
 import { currentLeader, displayStatus, telemetryStale } from './state';
 import { cameraStatus, Meter, Status } from './ui';
 
-const ROW_PX = 164;
+const ROW_PX = 218;
 const middle = (index: number, count: number) => ((index + 0.5) / count) * 100;
 
 /** Cameras follow the order of their laptops, so stream lines do not cross. */

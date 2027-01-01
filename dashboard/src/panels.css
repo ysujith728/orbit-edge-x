@@ -190,7 +190,7 @@
 .map-legend .line-down::before { border-top: 4px dotted var(--bad); }
 .map-legend .line-predicted::before { border-top: 4px dashed var(--predict); }
 .camera-card, .node-card { min-width: 0; padding: 11px 13px; text-align: left; }
-.camera-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 11px; border-radius: 10px; background: var(--good-wash); }
+.camera-card { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 11px; border-radius: 10px; background: var(--good-wash); }
 .camera-card > div { flex: 1; min-width: 80px; }
 :is(.camera-card, .node-card) :is(strong, small) { display: block; overflow-wrap: anywhere; line-height: 1.3; }
 :is(.camera-card, .node-card) strong { font-weight: 750; }
@@ -281,6 +281,7 @@
 .missed label { font-weight: 650; }
 .missed div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .missed input { flex: 1 1 200px; }
+.missed .notice { margin-top: 10px; }
 .missed small { display: block; margin-top: 8px; color: var(--teal-ink); font-size: 15px; }
 .missed small button { min-height: 0; padding: 0; border: 0; background: none; text-decoration: underline; }
 .table-scroll { overflow-x: auto; margin-top: 28px; }

@@ -35,6 +35,7 @@ export function Results({ source, snapshot }: { source: DashboardSource; snapsho
   const [note, setNote] = useState('');
   const [logged, setLogged] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [unsaved, setUnsaved] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -55,11 +56,11 @@ export function Results({ source, snapshot }: { source: DashboardSource; snapsho
   async function logMissed(event: React.FormEvent) {
     event.preventDefault();
     if (saving || logged) return;
-    setSaving(true);
+    setSaving(true); setUnsaved(null);
     try {
       await source.logMissed(note);
       setNote(''); setLogged(true);
-    } catch (reason) { setError(message(reason)); }
+    } catch (reason) { setUnsaved(message(reason)); }
     finally { setSaving(false); }
   }
 
@@ -81,7 +82,7 @@ export function Results({ source, snapshot }: { source: DashboardSource; snapsho
       <Outcomes arrivals={arrivals} />
       <form className="missed" onSubmit={logMissed}><label htmlFor="missed-note">Did someone fail to arrive without an alert?</label>
         <div><input id="missed-note" value={note} maxLength={200} placeholder="What happened (optional)" onChange={(event) => { setNote(event.target.value); setLogged(false); }} />
-          <button type="submit" disabled={saving || logged}>Record a missed case</button></div>{logged && <small role="status">Recorded. <button type="button" onClick={() => setLogged(false)}>Start another case</button></small>}</form>
+          <button type="submit" disabled={saving || logged}>Record a missed case</button></div>{unsaved && <p className="notice" role="alert">Not recorded. {unsaved}</p>}{logged && <small role="status">Recorded. <button type="button" onClick={() => setLogged(false)}>Start another case</button></small>}</form>
     </section>
     <section className="panel"><header className="panel-head"><div><h2>How well did the edge do its job?</h2><p>Measured over {duration(report.duration_s)}.</p></div></header>
       <div className="figures">

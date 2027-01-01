@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Alert, type SearchAnswer, type Sighting, type Verdict, type WhatIfAnswer } from './contracts';
 import { ago, clock, message } from './format';
@@ -15,10 +15,11 @@ const verdicts: Record<string, string> = {
   some_cameras_lost: 'Some cameras would be lost.', all_cameras_lost: 'All of its cameras would be lost.',
 };
 
+const SETTLE_MS = 900;
 const verdictText: Record<Verdict, string> = { real: 'Really did not arrive', false_alarm: 'False alarm', unclear: 'Not sure' };
 
-function AlertCard({ alert, source, now, note, onNote, pin, place }: {
-  place: (id: string) => string; alert: Alert; source: DashboardSource; now: number; note: string; onNote: (text: string) => void; pin: () => void;
+function AlertCard({ alert, source, now, note, onNote, pin, place, replaced }: {
+  replaced: boolean; place: (id: string) => string; alert: Alert; source: DashboardSource; now: number; note: string; onNote: (text: string) => void; pin: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,14 +27,17 @@ function AlertCard({ alert, source, now, note, onNote, pin, place }: {
   const { source_camera_id: from, target_camera_id: to, left_at_ms: left } = alert;
 
   async function review(verdict: Verdict) {
+    if (replaced && Date.now() - shownAt < SETTLE_MS) return;
     pin();
     setBusy(true); setError(null);
     try { await source.review(alert.id, verdict, note); } catch (reason) { setError(message(reason)); }
     setBusy(false);
   }
 
-  const asks = !alert.review && alert.status !== 'unverifiable';
-  return <article className={`alert alert-${alert.review ? 'reviewed' : alert.status}`}>
+  // A card that has just replaced another ignores clicks that were meant for the old one.
+  const [shownAt] = useState(() => Date.now());
+  const asks = !alert.review;
+  return <article className={`alert alert-${alert.review ? 'reviewed' : alert.status}`} onPointerEnter={pin} onFocusCapture={pin}>
     <div className="alert-head"><strong>{alert.title}</strong><time dateTime={new Date(alert.timestamp_ms).toISOString()}>{ago(alert.timestamp_ms, now)}</time></div>
     <p>{alert.detail}</p>
     {from && to && left !== null && <button className="button alert-see" onClick={() => { pin(); setSeeing(true); }}>See what the cameras saw</button>}
@@ -63,6 +67,8 @@ export function Alerts({ alerts, source, now, place }: { place: (id: string) => 
   const ordered = [...open, ...alerts.filter((alert) => !waiting(alert))];
   const index = Math.max(0, ordered.findIndex(alert => alert.id === selected));
   const current = ordered[index];
+  const shownBefore = useRef<string | null>(null);
+  useEffect(() => { shownBefore.current = current?.id ?? null; }, [current?.id]);
   useEffect(() => {
     if (selected && !alerts.some(a => a.id === selected)) select(null);
     setNotes(old => {
@@ -84,7 +90,7 @@ export function Alerts({ alerts, source, now, place }: { place: (id: string) => 
         <button className="icon" aria-label="Previous alert" disabled={index === 0} onClick={() => select(ordered[index - 1].id)}><ChevronLeft size={17} /></button>
         <button className="icon" aria-label="Next alert" disabled={index === ordered.length - 1} onClick={() => select(ordered[index + 1].id)}><ChevronRight size={17} /></button>
       </div>
-      <AlertCard key={current.id} place={place} alert={current} source={source} now={now} note={notes.get(current.id) ?? ''}
+      <AlertCard key={current.id} replaced={selected === null && shownBefore.current !== null && shownBefore.current !== current.id} place={place} alert={current} source={source} now={now} note={notes.get(current.id) ?? ''}
         pin={() => select(current.id)} onNote={value => setNotes(old => new Map(old).set(current.id, value))} />
       {selected && open.length > 0 && <button className="follow" onClick={() => select(null)}>
         {index > 0 ? 'View latest open alert' : 'Follow new alerts'}</button>}
@@ -118,7 +124,7 @@ export function AskPanel({ source, place }: { source: DashboardSource; place: (i
       {answer.ignored_words.length > 0 && <p className="ask-note">Not used: {answer.ignored_words.join(', ')}</p>}
       <p className="ask-note">{answer.answered.length} laptop(s) answered with {answer.answer_bytes} bytes of metadata.</p>
       {answer.sightings.length ? <ul tabIndex={0} aria-label="Matching sightings">{answer.sightings.map((item) => <li key={`${item.node_id}:${item.camera_id}:${item.local_track_id}:${item.first_seen_ms}`}>
-        <button onClick={() => setOpen(item)}><Still source={source} camera={item.camera_id} at={item.last_seen_ms - Math.min(1_000, (item.last_seen_ms - item.first_seen_ms) / 2)} track={item.local_track_id} alt="" />
+        <button onClick={() => setOpen(item)}><Still source={source} camera={item.camera_id} at={Math.round(item.last_seen_ms - Math.min(1_000, (item.last_seen_ms - item.first_seen_ms) / 2))} track={item.local_track_id} alt="" />
           <div><strong>{describe(item)}</strong><span>{place(item.camera_id)}, last seen {clock(item.last_seen_ms)}</span></div></button>
       </li>)}</ul> : <p className="ask-note">No matching sightings on the laptops that answered.</p>}
     </div>}

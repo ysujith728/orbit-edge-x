@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type SearchAnswer, type Sighting, type Snapshot } from './contracts';
 import { clock, message, size } from './format';
 import { type DashboardSource } from './source';
@@ -6,6 +6,7 @@ import { cameraStatus, Status } from './ui';
 import { ClipPlayer, GhostView, LiveView, Still, Viewing } from './Viewer';
 
 const LONGEST_MS = 59_000;
+const PER_LAPTOP = 20;
 const SUGGESTIONS = ['person last 5 minutes', 'red person last 10 minutes', 'bag last 10 minutes'];
 
 export const describe = (item: Pick<Sighting, 'colour' | 'label'>) => `${item.colour ?? 'colour unknown'} ${item.label}`;
@@ -38,12 +39,17 @@ function Finder({ source, place }: { source: DashboardSource; place: (id: string
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Sighting | null>(null);
-  useEffect(() => { setAnswer(null); setError(null); setOpen(null); }, [source]);
+  const latest = useRef(0);
+  useEffect(() => { latest.current += 1; setAnswer(null); setError(null); setOpen(null); setBusy(false); }, [source]);
 
   async function search(question: string) {
-    setText(question); setBusy(true); setError(null);
-    try { setAnswer(await source.ask(question)); } catch (reason) { setAnswer(null); setError(message(reason)); }
-    setBusy(false);
+    const mine = ++latest.current;  // A slow answer to an earlier question must not replace this one.
+    setText(question); setBusy(true); setError(null); setAnswer(null);
+    try {
+      const found = await source.ask(question);
+      if (mine === latest.current) setAnswer(found);
+    } catch (reason) { if (mine === latest.current) setError(message(reason)); }
+    if (mine === latest.current) setBusy(false);
   }
 
   return <section className="finder" aria-label="Find in video">
@@ -58,7 +64,7 @@ function Finder({ source, place }: { source: DashboardSource; place: (id: string
       <h2>{answer.sightings.length ? `${answer.sightings.length} ${answer.sightings.length === 1 ? 'match' : 'matches'}` : 'No matches'} from {answer.answered.length} of {answer.answered.length + answer.unavailable.length} laptops</h2>
       <p>The search itself moved {size(answer.answer_bytes)} of text.{answer.ignored_words.length > 0 && ` Not understood: ${answer.ignored_words.join(', ')}.`}</p>
       {byLaptop(answer).map(({ node, answered, found }) => <section key={node} className="found-laptop" aria-label={node}>
-        <h3>{node}<small>{!answered ? 'Did not answer' : found.length ? `${found.length} found` : 'Nothing found'}</small></h3>
+        <h3>{node}<small>{!answered ? 'Did not answer' : found.length >= PER_LAPTOP ? `Newest ${found.length} found` : found.length ? `${found.length} found` : 'Nothing found'}</small></h3>
         {found.length > 0 && <ul>{found.map((item) => <li key={`${item.camera_id}:${item.local_track_id}:${item.first_seen_ms}`}>
           <button onClick={() => setOpen(item)}>
             <Still source={source} camera={item.camera_id} at={Math.round((Math.max(item.first_seen_ms, item.last_seen_ms - LONGEST_MS) + item.last_seen_ms) / 2)} track={item.local_track_id} alt="" />
@@ -87,7 +93,7 @@ export function Cameras({ source, snapshot, now, place }: { source: DashboardSou
               ? <button className="wall-start" onClick={() => show(id, 'ghost')}>Watch ghost view</button>
               : <span className="frame-wait">Not available</span>}</div>}
           <footer><div><strong>{place(id)}</strong><small>{id} on {node}</small></div>
-            {view ? <div className="wall-actions"><div className="switch" role="group" aria-label="View">
+            {view ? <div className="wall-actions">{status !== 'active' && <Status value={status} />}<div className="switch" role="group" aria-label="View">
               <button aria-pressed={view === 'ghost'} onClick={() => show(id, 'ghost')}>Ghost</button><button aria-pressed={view === 'video'} onClick={() => show(id, 'video')}>Real video</button></div>
               <button className="button" onClick={() => show(id, null)}>Stop</button></div> : <Status value={status} />}</footer>
         </article>;
