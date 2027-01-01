@@ -1,11 +1,14 @@
 """Head HTTP routes for the live slice, added to the INT-02 dashboard server."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
 from aiohttp import web
 
+from orbit_edge.clips import Grant
+from orbit_edge.clips.http import GHOST, INDEX, PICTURE
 from orbit_edge.cluster.registry import AuthenticationError, ConflictError
 from orbit_edge.handover.models import TrackEvent
 from orbit_edge.incidents import Review
@@ -17,6 +20,8 @@ from .report import to_markdown
 from .view import LiveView
 
 TICK_S = 0.5
+CLIP_LINK_MS = 300_000
+LIVE_LINK_MS = 60_000
 
 
 def create_live_app(
@@ -28,6 +33,7 @@ def create_live_app(
     allow_lan_workers: bool = False,
     dashboard_peers: frozenset[str] = frozenset({"127.0.0.1"}),
     dashboard_dir: Path | None = None,
+    sign: Callable[[Grant], str] | None = None,
 ) -> web.Application:
     app = create_dashboard_app(
         view,
@@ -114,6 +120,33 @@ def create_live_app(
             ) from error
         return answer(report.model_dump(mode="json"))
 
+    async def clip_link(request: web.Request) -> web.Response:
+        """Say where to open a clip. The pictures themselves never pass through the Head."""
+        query, now = request.query, clock_ms()
+        camera_id = query.get("camera", "")
+        try:
+            node_id, endpoint = view.clip_owner(camera_id, now)
+            kind = query.get("live") or "clip"
+            if kind not in {"clip", "video", "ghost"}:
+                raise ValueError("unknown view")
+            clip = kind == "clip"
+            since, until = (int(query["since"]), int(query["until"])) if clip else (0, 0)
+            expires = now + (CLIP_LINK_MS if clip else LIVE_LINK_MS)
+            signed = sign(Grant(
+                "live" if kind == "video" else kind, camera_id, since, until, expires
+            ))
+        except ConnectionError as error:
+            raise web.HTTPServiceUnavailable(text=str(error), headers=cors) from error
+        except (KeyError, ValueError) as error:
+            raise web.HTTPBadRequest(text="unknown camera or time", headers=cors) from error
+        base = endpoint.rstrip("/")
+        return answer({
+            "schema_version": 1, "node_id": node_id, "expires_ms": expires,
+            "index_url": f"{base}{INDEX}?{signed}" if clip else None,
+            "picture_url": None if kind == "ghost" else f"{base}{PICTURE}?{signed}",
+            "ghost_url": f"{base}{GHOST}?{signed}" if kind == "ghost" else None,
+        })
+
     async def operator_action(request: web.Request) -> web.Response:
         """Only JSON is accepted, so another website cannot post a plain form here."""
         try:
@@ -195,5 +228,7 @@ def create_live_app(
         app.router.add_static("/assets", dashboard_dir / "assets")
     app.router.add_get("/v1/ask", ask)
     app.router.add_get("/v1/what-if", rehearse)
+    if sign:
+        app.router.add_get("/v1/clips/link", clip_link)
     app.cleanup_ctx.append(ticker)
     return app

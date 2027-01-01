@@ -46,4 +46,5 @@ class StreamUpdate(BaseModel):
     session_id: UUID
     streams: tuple[StreamReport, ...] = Field(max_length=128)
     outbox_pending: Count | None = None
+    video_bytes: Count | None = None  # Picture bytes opened by viewers, since this laptop started.
     schema_version: Version = 1

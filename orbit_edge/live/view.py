@@ -70,7 +70,9 @@ class LiveView(SchedulingView):
         self._delays: deque[int] = deque(maxlen=20_000)
         self._wake_served: OrderedDict[str, int] = OrderedDict()
         self._wake_leads: deque[int] = deque(maxlen=1_000)
-        self._totals = {"records": 0, "duplicates": 0, "replayed": 0, "text_bytes": 0}
+        self._totals = {"records": 0, "duplicates": 0, "replayed": 0, "text_bytes": 0,
+                        "video_bytes": 0}
+        self._video_seen: dict[str, int] = {}
         self._inputs: set[bool] = set()
         self._event_ids: OrderedDict[str, None] = OrderedDict()
         self.arrival_counts = dict.fromkeys(ArrivalStatus, 0)
@@ -90,6 +92,12 @@ class LiveView(SchedulingView):
             for stream in update.streams:
                 self._streams[stream.camera_id] = (update.node_id, now_ms, stream)
             self._outbox[update.node_id] = update.outbox_pending
+            if update.video_bytes is not None:
+                before = self._video_seen.get(update.node_id, 0)
+                # A restarted laptop counts from zero again.
+                grown = update.video_bytes - (before if update.video_bytes >= before else 0)
+                self._totals["video_bytes"] += grown
+                self._video_seen[update.node_id] = update.video_bytes
             self._refresh(now_ms)
 
     def ingest_from_worker(self, sample, heartbeat, *, node_token, now_ms) -> None:
@@ -400,6 +408,18 @@ class LiveView(SchedulingView):
                 for node_id, node in self._nodes.items()
             }
         return ask(parsed.query, nodes, fetch), parsed.ignored
+
+    def clip_owner(self, camera_id: str, now_ms: int) -> tuple[str, str]:
+        """The laptop that holds this camera's pictures, and its address."""
+        with self._lock:
+            self._refresh(now_ms)
+            camera = self._cameras.get(camera_id)
+            if camera is None:
+                raise KeyError(camera_id)
+            node = self._nodes[camera["node_id"]]
+            if node["status"] == "offline":
+                raise ConnectionError(f"{camera['node_id']} is offline, so its pictures are out of reach")
+            return camera["node_id"], node["endpoint"]
 
     def rehearse_failure(self, node_id: str, now_ms: int) -> WhatIfReport:
         with self._lock:

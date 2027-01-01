@@ -13,6 +13,8 @@ from pathlib import Path
 from secrets import token_urlsafe
 
 from orbit_edge.arrival import ArrivalMonitor
+from orbit_edge.clips import ClipStore, can_encode
+from orbit_edge.clips.ghost import WalkingPose
 from orbit_edge.handover.models import Topology
 from orbit_edge.pacing import PaceConfig
 from orbit_edge.search.http import http_fetch
@@ -65,6 +67,7 @@ def synthetic_worker(
         node_token=token_urlsafe(24), cameras={camera_id: (source, "synthetic")},
         detector=BlockDetector(), model="block-fixture", data_dir=data_dir,
         pace=pace or PaceConfig(idle_fps=3, active_fps=8, hold_ms=1_500), synthetic=True,
+        clips=ClipStore(synthetic=True) if can_encode() else None, pose=WalkingPose(),
     )
 
 

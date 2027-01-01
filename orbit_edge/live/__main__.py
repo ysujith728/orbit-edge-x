@@ -64,6 +64,10 @@ def main() -> None:
     worker.add_argument("--max-fps", type=float, default=5)
     worker.add_argument("--idle-fps", type=float, default=2,
                         help="rate for a quiet camera; equal to --max-fps turns pacing off")
+    worker.add_argument("--clip-minutes", type=float, default=10,
+                        help="how long pictures stay in memory; 0 keeps none and turns video off")
+    worker.add_argument("--pose-model", default="yolo11n-pose.pt",
+                        help="model for Ghost View, used only while somebody watches; none turns it off")
     worker.add_argument("--data-dir", type=Path, default=Path("runtime"))
     fake = commands.add_parser("fake-phone", help="serve one JPEG as a camera stream")
     fake.add_argument("--image", type=Path, required=True)
@@ -160,10 +164,13 @@ def main() -> None:
 
     if args.host == "0.0.0.0" and not args.advertise:
         parser.error("--advertise is required with --host 0.0.0.0")
+    if not 0 <= args.clip_minutes <= 60:
+        parser.error("--clip-minutes must be between 0 and 60")
     node_token = _secret("ORBIT_TESTBED_NODE_TOKEN", parser)
     targets = _cameras(args.camera, parser)
     import numpy as np
 
+    from orbit_edge.clips import ClipStore
     from src.edge_ai.detector import YoloDetector
     from src.edge_ai.video_source import Frame
 
@@ -173,11 +180,22 @@ def main() -> None:
     detector = YoloDetector(args.model, args.confidence)
     print("Warming up the detector...", flush=True)
     detector.detect(Frame(np.zeros((480, 640, 3), dtype="uint8"), "warm-up", 1, 1))
+    pose = None
+    if args.pose_model != "none" and args.clip_minutes:
+        from orbit_edge.clips.ghost import YoloPose
+
+        try:
+            pose = YoloPose(args.pose_model)
+        except Exception as error:  # noqa: BLE001 - Ghost View must never stop the cameras
+            print(f"Ghost View is off: {type(error).__name__} while loading {args.pose_model}. "
+                  "Connect to the internet once so it can download.", flush=True)
     edge = EdgeWorker(
         node_id=args.node, head_url=args.head, join_token=join_token, node_token=node_token,
         cameras={name: open_camera(name, target) for name, target in targets.items()},
         detector=detector, model=Path(args.model).stem, data_dir=args.data_dir,
         host=args.host, advertise=args.advertise, port=args.port,
+        pose=pose,
+        clips=ClipStore(keep_ms=round(args.clip_minutes * 60_000)) if args.clip_minutes else None,
         pace=PaceConfig(idle_fps=min(args.idle_fps, args.max_fps), active_fps=args.max_fps),
     )
     edge.start()

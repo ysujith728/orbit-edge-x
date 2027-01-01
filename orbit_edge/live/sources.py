@@ -76,7 +76,10 @@ class SyntheticWalkSource:
 
         self._next = max(self._next + self._period, time.monotonic())
         time.sleep(max(0.0, self._next - time.monotonic()))
-        pixels = np.zeros((HEIGHT, WIDTH, 3), dtype="uint8")
+        # A dim corridor, darker than the block detector's limit, so a viewer sees a place.
+        pixels = np.full((HEIGHT, WIDTH, 3), 30, dtype="uint8")
+        pixels[90:] = 18
+        pixels[28:90, 62:96] = 12
         elapsed = time.monotonic() - self._start
         for walk in self._walks:
             progress = (elapsed - walk.starts_s) / walk.lasts_s

@@ -1,4 +1,4 @@
-"""Small authenticated search endpoint that runs on every laptop."""
+"""Small authenticated search and picture endpoint that runs on every laptop."""
 
 import hmac
 import json
@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import ValidationError
 
+from orbit_edge.clips.http import ClipRoutes
 from orbit_edge.http_body import discard_body, read_body
 
 from .index import SightingIndex
@@ -17,7 +18,7 @@ MAX_REPLY = 262_144
 
 
 def create_search_server(
-    host: str, port: int, token: str, index: SightingIndex
+    host: str, port: int, token: str, index: SightingIndex, clips: ClipRoutes | None = None
 ) -> ThreadingHTTPServer:
     if not token:
         raise ValueError("a nonempty token is required")
@@ -33,6 +34,22 @@ def create_search_server(
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            if clips is None:
+                self.reply(404, {"error": "not found"})
+                return
+            answer = clips.get(self.path)
+            try:
+                self.send_response(answer.status)
+                self.send_header("Content-Type", answer.content_type)
+                self.send_header("Content-Length", str(len(answer.body)))
+                for name, value in answer.headers.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(answer.body)
+            except OSError:
+                pass  # The viewer closed the picture before it arrived.
 
         def do_POST(self) -> None:
             supplied = self.headers.get("Authorization", "").encode()

@@ -15,6 +15,9 @@ from uuid import uuid4
 import psutil
 
 from orbit_edge.analytics.tracking import DetectionFrame, LocalTracker
+from orbit_edge.clips import Box, ClipStore
+from orbit_edge.clips.ghost import GhostMaker, PoseEstimator
+from orbit_edge.clips.http import ClipRoutes
 from orbit_edge.handover.models import TrackEvent
 from orbit_edge.pacing import Pace, PaceConfig, Pacer
 from orbit_edge.reliability.outbox import DurableOutbox, OutboxConfig
@@ -24,6 +27,8 @@ from orbit_edge.search.http import create_search_server
 from src.edge_ai.detector import Detector
 from src.edge_ai.inference import InferenceRunner
 from src.resource_management.runtime import WorkloadMetrics, periodic_samples
+
+from .turns import Turns
 
 HTTP_TIMEOUT_S = 3
 WAKE_POLL_S = 0.5
@@ -70,6 +75,8 @@ class EdgeWorker:
         port: int = 0,
         pace: PaceConfig | None = None,
         synthetic: bool = False,
+        clips: ClipStore | None = None,
+        pose: PoseEstimator | None = None,
     ) -> None:
         if not cameras:
             raise ValueError("a worker needs at least one camera")
@@ -85,7 +92,7 @@ class EdgeWorker:
         self._join_token = join_token
         self._node_token = node_token
         self._detector = detector
-        self._detector_lock = Lock()
+        self._detector_lock = Turns()
         self._waiting = 0
         self._waiting_lock = Lock()
         config = pace or PaceConfig()
@@ -106,7 +113,14 @@ class EdgeWorker:
         data_dir.mkdir(parents=True, exist_ok=True)
         self._outbox_path = data_dir / f"{node_id}-outbox.sqlite"
         self.index = SightingIndex(data_dir / f"{node_id}-sightings.sqlite")
-        self._server = create_search_server(host, port, join_token, self.index)
+        self.clips = clips
+        self._server = create_search_server(
+            host, port, join_token, self.index,
+            ClipRoutes(
+                clips, join_token, self.clock.now_ms,
+                GhostMaker(pose, self._detector_lock) if pose else None,
+            ) if clips else None,
+        )
         self.endpoint = f"http://{advertise or host}:{self._server.server_port}"
         self._threads = [
             Thread(target=self._server.serve_forever, daemon=True),
@@ -241,6 +255,7 @@ class EdgeWorker:
                 "session_id": self._session,
                 "streams": streams,
                 "outbox_pending": self._outbox_pending,
+                "video_bytes": self.clips.sent_bytes if self.clips else None,
             },
             self._node_token,
         )
@@ -344,6 +359,7 @@ class EdgeWorker:
             detections=clipped,
             synthetic=self.synthetic,
         ))
+        boxes = []
         for event in result.events:
             x1, y1, x2, y2 = event.bbox
             box = (x1 * frame.width, y1 * frame.height, x2 * frame.width, y2 * frame.height)
@@ -351,11 +367,16 @@ class EdgeWorker:
                 "event_id": uuid4(),
                 "timestamp_ms": max(0, int(event.timestamp_ms + self.clock.offset_ms)),
             })
-            self.index.record(stamped, dominant_colour(frame.pixels, box, event.label))
+            colour = dominant_colour(frame.pixels, box, event.label)
+            self.index.record(stamped, colour)
+            boxes.append(Box(event.local_track_id, event.label, colour, event.bbox))
             try:
                 self._events.put_nowait(stamped)
             except queue.Full:
                 self.dropped_before_outbox += 1
+        if self.clips:
+            at_ms = max(0, int(frame.captured_at_ms + self.clock.offset_ms))
+            self.clips.add(frame.camera_id, at_ms, frame.pixels, tuple(boxes))
 
     # Lifecycle --------------------------------------------------------------
 
@@ -391,3 +412,5 @@ class EdgeWorker:
         for thread in self._threads:
             thread.join(timeout=5)
         self.index.close()
+        if self.clips:
+            self.clips.clear()

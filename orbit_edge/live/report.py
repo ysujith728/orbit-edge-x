@@ -53,6 +53,7 @@ def to_markdown(report: dict) -> str:
         f"| Duplicates ignored | {totals['duplicates']} |",
         f"| Records delivered late after an outage | {totals['replayed']} |",
         f"| Text received | {totals['text_bytes']} bytes |",
+        f"| Video and ghost views opened, straight from laptops | {totals['video_bytes']} bytes |",
         f"| Pictures analysed on laptops | {totals['pictures_analysed']} |",
         f"| Picture to Head delay, median / p95 | {_cell(report['delay_ms'], 'ms')} |",
         f"| Camera woken before arrival, median / p95 | {_cell(report['wake_lead_ms'], 'ms')} |",
